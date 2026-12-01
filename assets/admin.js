@@ -810,6 +810,14 @@ const giftName = g => UI_LANG === "en" ? (g.title_en || g.title_ar) : (g.title_a
 const giftNote = g => UI_LANG === "en" ? (g.note_en || g.note_ar) : (g.note_ar || g.note_en);
 const giftDay = d => d ? new Date(String(d).length <= 10 ? d + "T12:00:00" : d).toLocaleDateString(UI_LANG === "en" ? "en-GB" : "ar-AE", { day: "numeric", month: "short", year: "numeric", timeZone: C.tz }) : "";
 const giftWhen = d => d ? new Date(d).toLocaleString(UI_LANG === "en" ? "en-GB" : "ar-AE", { timeZone: C.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+// days left counting today (UAE time): ends today → 1, ends tomorrow → 2 …
+const giftDaysLeft = exp => exp ? Math.round((Date.parse(String(exp).slice(0, 10) + "T00:00:00Z") - Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: C.tz }) + "T00:00:00Z")) / 864e5) + 1 : 0;
+const giftRemain = n => UI_LANG === "en" ? (n <= 1 ? "last day today" : `${n} days left`) : (n <= 1 ? "آخر يوم اليوم" : n === 2 ? "باقي يومين" : n <= 10 ? `باقي ${n} أيام` : `باقي ${n} يوم`);
+const vIco = {
+  cal: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'),
+  uses: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>'),
+  next: raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>')
+};
 const giftLeft = (left, max) => L(`باقي ${left} من ${max}`, `${left} of ${max} left`);
 const copyText = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg, "ok"); } catch (e) { toast(L("ما قدرنا ننسخ — انسخها يدوياً", "Couldn't copy — copy it by hand"), "bad"); } };
 // reads a gift code out of whatever was scanned: a gift link, a panel link, or the bare 8-character code
@@ -868,29 +876,38 @@ VIEWS.scan = async el => {
   const show = g => {
     const max = g.max_uses || 1, left = g.left == null ? max : g.left;
     let cls = "is-bad", h;
+    // the facts the barista needs: uses left, once-a-day rule and next use, how long it stays valid
+    const dl = giftDaysLeft(g.expires_on), lastDay = g.expires_on && dl <= 1;
+    const validRow = g.expires_on ? html`<li>${vIco.cal}<span>${L("صالحة لين", "Valid until")} ${giftDay(g.expires_on)}</span><b>${giftRemain(dl)}</b></li>`
+      : html`<li>${vIco.cal}<span>${L("بدون تاريخ انتهاء", "No expiry date")}</span></li>`;
+    const usesRow = max > 1 ? html`<li>${vIco.uses}<span>${L(`باقي ${left} من ${max} مرات`, `${left} of ${max} uses left`)}</span>${g.once_per_day ? html`<b>${L("مرة في اليوم", "once a day")}</b>` : ""}</li>`
+      : html`<li>${vIco.uses}<span>${L("تنستخدم مرة وحدة", "Single use")}</span></li>`;
+    const nextRow = (left > 0 && max > 1 && g.once_per_day && (g.status === "today" || g.status === "done"))
+      ? html`<li>${vIco.next}<span>${lastDay ? L("ما يقدر يستخدمها مرة ثانية — آخر يوم صلاحيتها اليوم", "No further use — today is the last valid day") : L("الاستخدام الجاي: من بكرة", "Next use: from tomorrow")}</span></li>` : "";
+    const facts = rows => html`<ul class="vfacts">${rows}</ul>`;
     if (g.status === "ok") {
       cls = "is-ok";
-      h = html`${big("ok")}<p class="vstate">${L("صالحة", "Valid")}</p>${giftInfo(g)}
-        <p class="vsub">${max > 1 ? giftLeft(left, max) + (g.once_per_day ? ` · ${L("مرة في اليوم", "once a day")}` : "") : L("ما انستخدمت", "Not used yet")}${g.expires_on ? ` · ${L("صالحة لين", "valid until")} ${giftDay(g.expires_on)}` : ""}</p>
+      h = html`${big("ok")}<p class="vstate">${L("مسموح الاستخدام", "Can be redeemed")}</p>${giftInfo(g)}${facts([usesRow, validRow])}
         ${redeemer ? html`<button type="button" class="btn vgo" id="v-redeem">${L("تأكيد الاستخدام", "Confirm redemption")}</button>`
           : html`<p class="banner warn vperm">${L("ما عندك صلاحية «تأكيد الهدايا» — اطلب من المالك يفعّلها لك من صفحة الفريق.", "You don't have the “Confirm gifts” permission — ask the owner to turn it on for you on the Team page.")}</p>`}
         ${hist(g)}<button type="button" class="btn ghost wide vnext" id="v-next">${L("إلغاء", "Cancel")}</button>`;
     } else if (g.status === "done") {
       cls = "is-done";
       h = html`${big("ok", "solid")}<p class="vstate">${L("تم الاستخدام ✓", "Redeemed ✓")}</p>${giftInfo(g)}
-        <p class="vsub">${max > 1 ? (left > 0 ? giftLeft(left, max) + (g.once_per_day ? ` · ${L("المرة الجاية بكرة", "next use tomorrow")}` : "") : L("هذي كانت آخر مرة", "That was the last use")) : L("الكود صار مستخدم", "The code is now used")}</p>${nextBtn}`;
+        ${max > 1 && left > 0 ? facts([usesRow, nextRow, validRow]) : html`<p class="vsub">${max > 1 ? L("هذي كانت آخر مرة", "That was the last use") : L("الكود صار مستخدم", "The code is now used")}</p>`}${nextBtn}`;
     } else if (g.status === "today") {
-      h = html`${big("clock")}<p class="vstate">${L("انستخدمت اليوم", "Already used today")}</p>${giftInfo(g)}
-        <p class="vsub">${L("مسموح مرة وحدة في اليوم — يقدر يستخدمها بكرة", "Allowed once a day — it can be used again tomorrow")} · ${giftLeft(left, max)}</p>
+      h = html`${big("clock")}<p class="vstate">${L("غير مسموح اليوم", "Not allowed today")}</p>${giftInfo(g)}
+        <p class="vsub">${L("العميل استخدمها اليوم — مسموح مرة وحدة في اليوم", "The customer used it today — allowed once a day")}</p>
+        ${facts([usesRow, nextRow, validRow])}
         ${hist(g)}${mgr ? html`<button type="button" class="btn sm" id="v-undo">${L("تراجع عن آخر استخدام", "Undo last use")}</button>` : ""}${nextBtn}`;
     } else if (g.status === "used") {
-      h = html`${big("x")}<p class="vstate">${L("مستخدمة", "Already used")}</p>${giftInfo(g)}
+      h = html`${big("x")}<p class="vstate">${L("غير مسموح — مستخدمة", "Not allowed — used")}</p>${giftInfo(g)}
         <p class="vsub">${max > 1 ? L(`انستخدمت كل المرات (${max})`, `All ${max} uses are used`) : L("انستخدمت من قبل", "It was used before")}${g.redeemed_at && !(g.history || []).length ? ` · ${giftWhen(g.redeemed_at)}${g.by ? " · " + g.by : ""}` : ""}</p>
         ${hist(g)}${mgr ? html`<button type="button" class="btn sm" id="v-undo">${L("تراجع عن آخر استخدام", "Undo last use")}</button>` : ""}${nextBtn}`;
     } else if (g.status === "expired") {
-      h = html`${big("clock")}<p class="vstate">${L("منتهية", "Expired")}</p>${giftInfo(g)}<p class="vsub">${L("كانت صالحة لين", "It was valid until")} ${giftDay(g.expires_on)}</p>${nextBtn}`;
+      h = html`${big("clock")}<p class="vstate">${L("غير مسموح — منتهية", "Not allowed — expired")}</p>${giftInfo(g)}<p class="vsub">${L("كانت صالحة لين", "It was valid until")} ${giftDay(g.expires_on)}</p>${nextBtn}`;
     } else if (g.status === "paused") {
-      h = html`${big("pause")}<p class="vstate">${L("موقوفة", "Paused")}</p>${giftInfo(g)}<p class="vsub">${L("المجموعة موقوفة من اللوحة — ما تنستخدم الحين", "This group is paused in the panel — it can't be used now")}</p>${nextBtn}`;
+      h = html`${big("pause")}<p class="vstate">${L("غير مسموح — موقوفة", "Not allowed — paused")}</p>${giftInfo(g)}<p class="vsub">${L("المجموعة موقوفة من اللوحة — ما تنستخدم الحين", "This group is paused in the panel — it can't be used now")}</p>${nextBtn}`;
     } else {
       h = html`${big("q")}<p class="vstate">${L("كود غير موجود", "Code not found")}</p><p class="vsub">${L("تأكد من الحروف أو امسح مرة ثانية", "Check the letters or scan again")}</p>${nextBtn}`;
     }
