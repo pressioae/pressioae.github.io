@@ -1150,8 +1150,8 @@ VIEWS.gifts = async el => {
       : c.uses > 0 ? html`<span class="pill ok">${L("استُخدم", "Used")} ${c.uses}/${max}</span> <span class="hint">${giftDay(c.redeemed_at)}${c.redeemed_by_name ? " · " + c.redeemed_by_name : ""}</span>`
       : c.seen_count ? html`<span class="pill warn">${L("انفتح", "Opened")}</span> <span class="hint num">×${c.seen_count}</span>` : html`<span class="pill">${L("جديد", "New")}</span>`;
     const d = modal(`${giftName(g)} — ${rows.length} ${L("كود", "codes")}`, html`<div data-notr>
-        <p class="hint" style="margin:0 0 10px">${L("كل رابط ينكتب على ستيكر واحد (بتطبيق مثل NFC Tools: Write ← Add a record ← URL). الرقم # يساعدك تعرف أي ستيكر كتبته.", "Write each link to one sticker (with an app such as NFC Tools: Write → Add a record → URL). The # helps you keep track of which sticker you wrote.")}</p>
-        <div class="row" style="margin-bottom:10px"><button type="button" class="btn sm" data-ca="all">${L("نسخ كل الروابط", "Copy all links")}</button><button type="button" class="btn sm" data-ca="csv">${L("تنزيل ملف (CSV)", "Download file (CSV)")}</button></div>
+        <p class="hint" style="margin:0 0 10px">${L("كل رابط ينكتب على ستيكر واحد. أسهل طريقة: نزّل «ملف NFC Tools» وافتحه في التطبيق (Write ← More options ← Import from CSV) ويكتب لك الستيكرات واحد ورا الثاني بالترتيب. الرقم # يساعدك تعرف أي ستيكر كتبته.", "Write each link to one sticker. Easiest: download the “NFC Tools file” and open it in the app (Write → More options → Import from CSV); it writes the stickers one after another in order. The # helps you keep track of which sticker you wrote.")}</p>
+        <div class="row" style="margin-bottom:10px"><button type="button" class="btn sm" data-ca="all">${L("نسخ كل الروابط", "Copy all links")}</button><button type="button" class="btn sm" data-ca="csv">${L("تنزيل ملف (CSV)", "Download file (CSV)")}</button><button type="button" class="btn sm" data-ca="nfc">${L("ملف NFC Tools", "NFC Tools file")}</button></div>
         ${rows.length ? html`<div class="tbl-wrap gcodes"><table><thead><tr><th>#</th><th>${L("الكود", "Code")}</th><th>${L("الحالة", "Status")}</th><th></th></tr></thead><tbody>
           ${rows.map(c => html`<tr data-c="${c.code}"><td class="num">${c.n}</td><td class="num">${giftPretty(c.code)}</td><td>${st(c)}</td>
             <td><div class="row end"><button type="button" class="btn sm" data-ca="copy">${L("نسخ الرابط", "Copy link")}</button>
@@ -1164,6 +1164,12 @@ VIEWS.gifts = async el => {
       const tr = b.closest("tr"), code = tr && tr.dataset.c, a = b.dataset.ca;
       if (a === "copy") return copyText(giftLink(code), L("انتسخ الرابط", "Link copied"));
       if (a === "all") return copyText(rows.map(c => giftLink(c.code)).join("\n"), L(`انتسخ ${rows.length} رابط`, `${rows.length} links copied`));
+      if (a === "nfc") {
+        const csv = ["link"].concat(rows.map(c => giftLink(c.code))).join("\r\n") + "\r\n";
+        const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), x = document.createElement("a");
+        x.href = u; x.download = `nfc-tools-${(g.title_en || g.title_ar || "codes").replace(/[^\w؀-ۿ]+/g, "-").slice(0, 30)}.csv`; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+        return toast(L(`نزل ملف فيه ${rows.length} رابط — في NFC Tools: Write ← More options ← Import from CSV`, `Downloaded ${rows.length} links — in NFC Tools: Write → More options → Import from CSV`));
+      }
       if (a === "csv") {
         const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
         const csv = "﻿" + [["#", "code", "link", "status", "uses", "max_uses", "last_used_on", "last_used_by"]].concat(rows.map(c => [c.n, c.code, giftLink(c.code), c.uses >= max ? "used" : c.uses ? "partly used" : c.seen_count ? "opened" : "new", c.uses, max, c.redeemed_at ? String(c.redeemed_at).slice(0, 10) : "", c.redeemed_by_name || ""])).map(r => r.map(q).join(",")).join("\r\n");
