@@ -37,7 +37,7 @@ html,body{margin:0;background:#E9E3DC;font-family:'IBM Plex Sans Arabic',sans-se
   try { d = window.opener && window.opener.__pressioPrint; } catch (e) {}
   document.getElementById("c").onclick = function(){ window.close(); };
   document.getElementById("p").onclick = function(){ window.print(); };
-  if (!d) { document.getElementById("docs").innerHTML = '<p class="msg">افتح المستند من لوحة الإدارة عشان يطبع.</p>'; return; }
+  if (!d) { document.getElementById("docs").innerHTML = '<p class="msg">افتح المستند من لوحة التحكم لطباعته.</p>'; return; }
   document.title = d.title || document.title;
   document.getElementById("pagecss").textContent = "@page{size:" + d.page.w + "pt " + d.page.h + "pt;margin:0}";
   document.getElementById("doccss").textContent = d.css;
