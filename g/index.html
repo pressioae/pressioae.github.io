@@ -107,27 +107,33 @@ h1{font-size:clamp(1.45rem,4.8svh,2.2rem);line-height:1.3;font-weight:600;margin
   function store(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
   function esc(v){ return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var T = {
-    ar: { title: "هديتك", k: "هديتك من pressio", kd: "خصم خاص لك من pressio", how: "ورِّ هالكود للموظف عند الطلب، يمسحه ويأكد هديتك", exp: "صالحة لين ", menu: "شوف المنيو",
-          left: function(l, m){ return "باقي " + l + " من " + m + " مرات"; }, daily: "مرة وحدة في اليوم",
-          today: "استخدمت هديتك اليوم", todaySub: "تنستخدم مرة وحدة في اليوم — ترجع لك بكرة",
-          used: "هالهدية انستخدمت", usedAll: function(m){ return "انستخدمت كل المرات (" + m + ")"; }, usedOn: "آخر استخدام: ", usedSub: "ننتظرك على قهوة ثانية!",
-          done: "بالعافية!", doneSub: "تم استخدام هديتك", doneLeft: function(l){ return "باقي لك " + l + (l === 1 ? " مرة" : " مرات"); },
-          expired: "انتهت مدة هالهدية", expiredSub: "كانت صالحة لين ", paused: "هالهدية غير مفعّلة حالياً", pausedSub: "اسأل الموظف أو جرّب بعدين.",
-          none: "ما لقينا هالكود", noneSub: "تأكد من الرابط أو اسأل الموظف.", err: "ما قدرنا نتصل", errSub: "تأكد من الإنترنت وحاول مرة ثانية.", again: "حاول مرة ثانية",
-          prev: "معاينة: هذا شكل الصفحة عند العميل (ما تنحسب زيارة)", back: "رجوع للوحة", foot: "Q1 مول، الورقاء",
-          staffBtn: "للموظف: تحقق وأكّد الاستخدام", staffLink: "للموظفين: تحقق وأكّد",
-          once: "تنستخدم مرة وحدة", noExp: "بدون تاريخ انتهاء", loyalty: "سجّل في برنامج الولاء",
-          remain: function(n){ return n <= 1 ? "آخر يوم اليوم" : n === 2 ? "باقي يومين" : n <= 10 ? "باقي " + n + " أيام" : "باقي " + n + " يوم"; } },
+    ar: { title: "هديتك", k: "هديتك من pressio", kd: "خصم خاص لك من pressio", how: "اعرض هذا الرمز على الموظف عند الطلب ليمسحه ويؤكد هديتك", exp: "صالحة حتى ", menu: "تصفّح القائمة",
+          // gifts are counted in free cups, discounts in uses (Arabic number agreement)
+          left: function(l, m, kind){
+            var w = kind === "gift"
+              ? (l === 1 ? "كوب مجاني واحد متبقٍ" : l === 2 ? "كوبان مجانيان متبقيان" : l <= 10 ? l + " أكواب مجانية متبقية" : l + " كوبًا مجانيًا متبقيًا")
+              : (l === 1 ? "استخدام واحد متبقٍ" : l === 2 ? "استخدامان متبقيان" : l <= 10 ? l + " استخدامات متبقية" : l + " استخدامًا متبقيًا");
+            return w + " من أصل " + m; },
+          daily: "مرة واحدة يوميًا",
+          today: "استخدمت هديتك اليوم", todaySub: "يمكن استخدامها مرة واحدة يوميًا، وتعود متاحة لك غدًا",
+          used: "تم استخدام هذه الهدية", usedAll: function(m, kind){ return kind === "gift" ? "استُخدمت جميع الأكواب المجانية (" + m + ")" : "استُخدمت جميع المرات (" + m + ")"; }, usedOn: "آخر استخدام: ", usedSub: "بانتظارك لفنجان قهوة آخر!",
+          done: "بالهناء والعافية!", doneSub: "تم استخدام هديتك",
+          expired: "انتهت صلاحية هذه الهدية", expiredSub: "كانت صالحة حتى ", paused: "هذه الهدية غير متاحة حاليًا", pausedSub: "يُرجى سؤال الموظف أو المحاولة لاحقًا.",
+          none: "لم نعثر على هذا الرمز", noneSub: "تأكد من الرابط أو اسأل الموظف.", err: "تعذّر الاتصال", errSub: "تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.", again: "إعادة المحاولة",
+          prev: "معاينة: هذا ما يراه العميل (لا تُحتسب زيارة)", back: "العودة إلى لوحة التحكم", foot: "Q1 مول، الورقاء",
+          staffBtn: "للموظف: التحقق وتأكيد الاستخدام", staffLink: "للموظفين: التحقق والتأكيد",
+          once: function(kind){ return kind === "gift" ? "كوب مجاني واحد، يُستخدم مرة واحدة" : "يُستخدم مرة واحدة"; }, noExp: "بلا تاريخ انتهاء", loyalty: "سجّل في برنامج الولاء",
+          remain: function(n){ return n <= 1 ? "اليوم هو اليوم الأخير" : n === 2 ? "يتبقى يومان" : n <= 10 ? "يتبقى " + n + " أيام" : "يتبقى " + n + " يومًا"; } },
     en: { title: "Your gift", k: "Your gift from pressio", kd: "A special discount from pressio", how: "Show this to the barista when you order — they'll scan it to confirm your gift", exp: "Valid until ", menu: "See the menu",
-          left: function(l, m){ return l + " of " + m + " uses left"; }, daily: "once a day",
+          left: function(l, m, kind){ return kind === "gift" ? (l + (l === 1 ? " free cup" : " free cups") + " left of " + m) : (l + " of " + m + " uses left"); }, daily: "once a day",
           today: "You've used your gift today", todaySub: "It can be used once a day — see you tomorrow",
-          used: "This gift has been used", usedAll: function(m){ return "All " + m + " uses have been used"; }, usedOn: "Last used on ", usedSub: "See you for the next coffee!",
-          done: "Enjoy!", doneSub: "Your gift has been redeemed", doneLeft: function(l){ return l + (l === 1 ? " use" : " uses") + " left"; },
+          used: "This gift has been used", usedAll: function(m, kind){ return kind === "gift" ? "All " + m + " free cups have been used" : "All " + m + " uses have been used"; }, usedOn: "Last used on ", usedSub: "See you for the next coffee!",
+          done: "Enjoy!", doneSub: "Your gift has been redeemed",
           expired: "This gift has expired", expiredSub: "It was valid until ", paused: "This gift is not active right now", pausedSub: "Ask the barista or try again later.",
           none: "We couldn't find this code", noneSub: "Check the link or ask the barista.", err: "Couldn't connect", errSub: "Check your internet and try again.", again: "Try again",
           prev: "Preview: this is what the customer sees (not counted as a visit)", back: "Back to the panel", foot: "Q1 Mall, Al Warqa",
           staffBtn: "Staff: verify & confirm", staffLink: "Staff: verify & confirm",
-          once: "Can be used once", noExp: "No expiry date", loyalty: "Join our loyalty programme",
+          once: function(kind){ return kind === "gift" ? "One free cup, used once" : "Can be used once"; }, noExp: "No expiry date", loyalty: "Join our loyalty programme",
           remain: function(n){ return n <= 1 ? "Last day today" : n + " days left"; } }
   };
   var ICON = {
@@ -195,17 +201,17 @@ h1{font-size:clamp(1.45rem,4.8svh,2.2rem);line-height:1.3;font-weight:600;margin
       var d = daysLeft(g.expires_on);
       var facts = '<div class="facts">'
         + '<p>' + ICON.cal + '<span>' + (g.expires_on ? t.exp + esc(day(g.expires_on)) : t.noExp) + '</span>' + (g.expires_on ? '<b>' + esc(t.remain(d)) + '</b>' : "") + '</p>'
-        + '<p>' + ICON.uses + '<span>' + (max > 1 ? esc(t.left(left, max)) : t.once) + '</span>' + (max > 1 && g.once_per_day ? '<b>' + t.daily + '</b>' : "") + '</p></div>';
+        + '<p>' + ICON.uses + '<span>' + (max > 1 ? esc(t.left(left, max, g.kind)) : t.once(g.kind)) + '</span>' + (max > 1 && g.once_per_day ? '<b>' + t.daily + '</b>' : "") + '</p></div>';
       h = top + '<p class="k">' + (g.kind === "discount" ? t.kd : t.k) + '</p>' + body + facts
         + '<div class="how"><div class="qr">' + qrSvg(link(g.code)) + '</div><div><p>' + t.how + '</p><span class="code">' + esc(pretty(g.code)) + '</span></div></div>';
     } else if(state === "done"){
       cls = "is-done"; h = '<div class="ic">' + ICON.ok + '</div><h1>' + t.done + '</h1><p class="note">' + t.doneSub + (title ? ' — ' + title : "") + '</p>'
-        + (left > 0 ? '<p class="left">' + esc(t.doneLeft(left)) + '</p>' : "");
+        + (left > 0 && max > 1 ? '<p class="left">' + esc(t.left(left, max, g.kind)) + '</p>' : "");
     } else if(state === "today"){
       cls = "is-warn"; h = '<div class="ic">' + ICON.clock + '</div><p class="k">' + title + '</p><h1>' + t.today + '</h1><p class="note">' + t.todaySub + '</p>'
-        + (left > 0 ? '<p class="left">' + esc(t.left(left, max)) + '</p>' : "");
+        + (left > 0 ? '<p class="left">' + esc(t.left(left, max, g.kind)) + '</p>' : "");
     } else if(state === "used"){
-      cls = "is-used"; h = (hero || '<div class="ic">' + ICON.ok + '</div>') + '<p class="k">' + title + '</p><h1>' + (max > 1 ? esc(t.usedAll(max)) : t.used) + '</h1><p class="note">'
+      cls = "is-used"; h = (hero || '<div class="ic">' + ICON.ok + '</div>') + '<p class="k">' + title + '</p><h1>' + (max > 1 ? esc(t.usedAll(max, g.kind)) : t.used) + '</h1><p class="note">'
         + (g.redeemed_at ? t.usedOn + esc(day(g.redeemed_at)) + '\n' : "") + t.usedSub + '</p>';
     } else if(state === "expired"){
       cls = "is-warn"; h = '<div class="ic">' + ICON.x + '</div><p class="k">' + title + '</p><h1>' + t.expired + '</h1>' + (g.expires_on ? '<p class="note">' + t.expiredSub + esc(day(g.expires_on)) + '</p>' : "");
