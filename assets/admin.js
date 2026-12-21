@@ -117,6 +117,7 @@ const I = {
   spark: '<path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.4l-1.8-4.9L5 9.7l5.2-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
   id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16.5a3.6 3.6 0 0 1 7 0M14 9.5h4M14 13h4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'
 };
 const ico = n => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ""}</svg>`);
@@ -491,6 +492,7 @@ const PAGES = [
   { id: "content", t: "محتوى الموقع", i: "content", ok: () => can("site") },
   { id: "invoices", t: "الفواتير", i: "inv", ok: () => can("inv_upload") || can("inv_review") || can("view_all") },
   { id: "reports", t: "التقرير اليومي", i: "rep", ok: () => can("inv_upload") || can("reports") || can("view_all") },
+  { id: "sales", t: L("المبيعات", "Sales"), i: "cash", ok: () => isAdmin() },
   { id: "scan", t: L("التحقق", "Verify"), i: "scan", ok: () => !!role() },
   { id: "gifts", t: L("الهدايا", "Gifts"), i: "gift", ok: () => can("site") || can("view_all") },
   { id: "backups", t: "النسخ والسجل", i: "backup", ok: () => can("site") || can("backups") || can("view_all") },
@@ -1933,6 +1935,59 @@ function repCalc(r, fields) {
   const verdict = r.drawer_count == null ? ["ما انعدّ", ""] : av < 1 ? ["مضبوط", "ok"] : av <= 20 ? ["فرق بسيط", "warn"] : ["يحتاج تحقيق", "bad"];
   return { sales: Number(r.cash || 0) + inSales, card, delivery, cashExp, expected, variance, verdict };
 }
+
+/* ---------- DIMS sales history (admins only) ----------
+   Read-only page. Each row is one reading of the DIMS POS for one day:
+   "full_day" = the whole day, "so_far" = part of the day at read time.
+   The table itself only lets admins read it, so this page shows nothing to anyone else. */
+const salesList = v => Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [];
+const salesName = x => x.name ?? x.item ?? x.item_name ?? x.cashier ?? x.user ?? x.method ?? x.type ?? x.payment ?? "—";
+const salesQty = x => x.qty ?? x.quantity ?? x.count ?? x.orders ?? null;
+const salesAmt = x => x.amount ?? x.total ?? x.net ?? x.net_sales ?? x.sales ?? null;
+const salesPeriod = p => p === "full_day" ? html`<span class="pill ok">${L("اليوم كامل", "Full day")}</span>` : html`<span class="pill">${L("لحد وقت القراءة", "So far")}</span>`;
+VIEWS.sales = async el => {
+  if (!isAdmin()) { put(el, html`<div class="banner bad">${L("هذي الصفحة للمدير فقط", "This page is for admins only")}</div>`); return; }
+  const rows = await api.select("dims_daily_sales", "select=*&order=sales_date.desc,read_at.desc&limit=400");
+  const full = rows.filter(r => r.period === "full_day");
+  const sum = full.reduce((a, r) => a + Number(r.net_sales || 0), 0);
+  const orders = full.reduce((a, r) => a + Number(r.orders_count || 0), 0);
+  put(el, html`${head(L("المبيعات", "Sales"), L("سجل مبيعات كل يوم من نظام الكاشير DIMS — للعرض فقط", "Daily sales history from the DIMS POS — view only"))}
+    <div class="grid g4" data-notr>
+      <div class="stat"><b class="num">${full.length}</b><span>${L("يوم كامل مسجّل", "Full days recorded")}</span></div>
+      <div class="stat"><b class="num">${fmtMoney(sum)}</b><span>${L("صافي المبيعات للأيام الكاملة (درهم)", "Net sales, full days (AED)")}</span></div>
+      <div class="stat"><b class="num">${full.length ? fmtMoney(sum / full.length) : "—"}</b><span>${L("متوسط اليوم (درهم)", "Average per day (AED)")}</span></div>
+      <div class="stat"><b class="num">${orders}</b><span>${L("طلبات الأيام الكاملة", "Orders, full days")}</span></div>
+    </div>
+    <div class="card" style="margin-top:16px" data-notr><h2 style="margin-bottom:12px">${L("السجل اليومي", "Daily record")}</h2>${rows.length ? html`<div class="tbl-wrap"><table><thead><tr>
+      <th>${L("اليوم", "Day")}</th><th>${L("الفترة", "Period")}</th><th>${L("صافي المبيعات", "Net sales")}</th><th>${L("المحصّل", "Collected")}</th><th>${L("الطلبات", "Orders")}</th><th>${L("وقت القراءة", "Read at")}</th><th></th></tr></thead>
+      <tbody>${rows.map(r => html`<tr data-ds="${r.id}"><td>${fmtDay(r.sales_date)}</td><td>${salesPeriod(r.period)}</td><td class="num"><b>${r.net_sales == null ? "—" : fmtMoney(r.net_sales)}</b></td>
+        <td class="num">${r.total_collected == null ? "—" : fmtMoney(r.total_collected)}</td><td class="num">${r.orders_count ?? "—"}</td><td>${fmtDate(r.read_at)}</td>
+        <td><button class="btn sm" data-view>${ico("eye")} ${L("تفاصيل", "Details")}</button></td></tr>`)}</tbody></table></div>`
+      : html`<p class="empty">${L("ما فيه مبيعات مسجّلة بعد", "No sales recorded yet")}</p>`}</div>`);
+  el.onclick = e => {
+    const v = e.target.closest("[data-view]"); if (!v) return;
+    const r = rows.find(x => x.id === v.closest("[data-ds]").dataset.ds); if (!r) return;
+    const money = n => n == null ? "—" : fmtMoney(n);
+    const list = (title, arr, first, qtyHead) => arr.length ? html`<h3 class="lbl">${title}</h3><div class="tbl-wrap"><table><thead><tr><th>${first}</th><th>${qtyHead}</th><th>${L("المبلغ", "Amount")}</th></tr></thead>
+      <tbody>${arr.map(x => html`<tr><td>${String(salesName(x))}</td><td class="num">${salesQty(x) ?? "—"}</td><td class="num">${money(salesAmt(x))}</td></tr>`)}</tbody></table></div>` : "";
+    const items = salesList(r.items), cashiers = salesList(r.by_cashier), pays = salesList(r.by_payment);
+    modal(L("مبيعات ", "Sales, ") + fmtDay(r.sales_date), html`<div data-notr>
+      <div class="calc"><div><span>${L("صافي المبيعات", "Net sales")}</span><b class="num">${money(r.net_sales)}</b></div><div><span>${L("المحصّل", "Collected")}</span><b class="num">${money(r.total_collected)}</b></div>
+        <div><span>${L("الطلبات", "Orders")}</span><b class="num">${r.orders_count ?? "—"}</b></div><div><span>${L("الفترة", "Period")}</span>${salesPeriod(r.period)}</div></div>
+      <div class="tbl-wrap"><table><tbody>
+        <tr><td>${L("إجمالي قبل الخصم", "Gross sales")}</td><td class="num">${money(r.gross_sales)}</td></tr>
+        <tr><td>${L("الخصومات", "Discounts")}</td><td class="num">${money(r.discounts)}</td></tr>
+        <tr><td>${L("الضريبة", "Tax")}</td><td class="num">${money(r.tax)}</td></tr>
+        <tr><td>${L("طلبات ملغية", "Cancelled orders")}</td><td class="num">${r.cancelled_orders ?? "—"}</td></tr>
+        <tr><td>${L("طلبات مسترجعة", "Refunded orders")}</td><td class="num">${r.refunded_orders ?? "—"}</td></tr></tbody></table></div>
+      ${list(L("الأصناف المباعة", "Items sold"), items, L("الصنف", "Item"), L("الكمية", "Qty"))}
+      ${list(L("حسب الكاشير", "By cashier"), cashiers, L("الكاشير", "Cashier"), L("الطلبات", "Orders"))}
+      ${list(L("حسب طريقة الدفع", "By payment type"), pays, L("الطريقة", "Method"), L("العدد", "Count"))}
+      ${!items.length && !cashiers.length && !pays.length ? html`<p class="hint">${L("تفاصيل الأصناف والكاشير وطرق الدفع ما انسحبت لهذا اليوم بعد.", "Item, cashier and payment detail hasn't been pulled for this day yet.")}</p>` : ""}
+      ${r.notes ? html`<p>${r.notes}</p>` : ""}<p class="hint">${r.source || "DIMS POS"} · ${L("انقرأ", "Read")} ${fmtDate(r.read_at)}</p></div>`,
+      { submit: "", cancel: L("إغلاق", "Close") });
+  };
+};
 
 /* ---------- backups & history ---------- */
 const KIND_SNAP = { auto: ["تلقائية", ""], manual: ["يدوية", "ink"], "pre-restore": ["قبل استرجاع", "warn"], import: ["مستوردة", "ok"] };
