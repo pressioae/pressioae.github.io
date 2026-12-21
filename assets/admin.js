@@ -118,6 +118,7 @@ const I = {
   id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16.5a3.6 3.6 0 0 1 7 0M14 9.5h4M14 13h4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+  shop: '<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8M10 20v-5h4v5"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'
 };
 const ico = n => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ""}</svg>`);
@@ -275,6 +276,7 @@ const ROLE_AR = { admin: "المالك", manager: "مدير المشروع", acc
 const PERMS = [
   ["view_all", "اطلاع على كل شي", "يشوف المنيو والفواتير والتقارير والسجل — بدون تعديل"],
   ["gifts", "تأكيد الهدايا", "يفتح صفحة التحقق، يمسح كود العميل أو ستيكر الهدية ويأكد الاستخدام"],
+  ["orders", L("استقبال طلبات الجيران", "Receive neighbour orders"), L("يفتح شاشة الباريستا، يستلم طلبات المحلات المجاورة ويغيّر حالتها", "Opens the barista screen, receives orders from neighbour shops and moves them along")],
   ["inv_upload", "رفع الفواتير والتقرير اليومي", "يرفع فاتورة أو تقرير، ويشوف اللي رفعه هو"],
   ["inv_review", "مراجعة الفواتير واعتمادها", "يشوف كل الفواتير ويقبلها أو يرفضها"],
   ["reports", "كل التقارير اليومية", "يشوف تقارير كل الفريق"],
@@ -287,7 +289,7 @@ const PERM_AR = Object.fromEntries(PERMS.map(p => [p[0], p[1]]));
 const ROLE_PRESET = {
   manager: ["view_all", "reports", "hr"],
   accountant: ["inv_review", "reports", "inv_upload"],
-  staff: ["inv_upload", "stock", "gifts"],
+  staff: ["inv_upload", "stock", "gifts", "orders"],
   admin: []
 };
 
@@ -495,6 +497,7 @@ const PAGES = [
   { id: "sales", t: L("المبيعات", "Sales"), i: "cash", ok: () => isAdmin() },
   { id: "scan", t: L("التحقق", "Verify"), i: "scan", ok: () => !!role() },
   { id: "gifts", t: L("الهدايا", "Gifts"), i: "gift", ok: () => can("site") || can("view_all") },
+  { id: "shops", t: L("طلبات الجيران", "Neighbour orders"), i: "shop", ok: () => can("site") || can("orders") || can("view_all") },
   { id: "backups", t: "النسخ والسجل", i: "backup", ok: () => can("site") || can("backups") || can("view_all") },
   { id: "hr", t: "الموظفين", i: "id", ok: () => can("hr") },
   { id: "team", t: "الفريق", i: "team", ok: () => isAdmin() }
@@ -1991,6 +1994,127 @@ VIEWS.sales = async el => {
 
 /* ---------- backups & history ---------- */
 const KIND_SNAP = { auto: ["تلقائية", ""], manual: ["يدوية", "ink"], "pre-restore": ["قبل استرجاع", "warn"], import: ["مستوردة", "ok"] };
+/* ---------- neighbour-shop orders ----------
+   Shops near the café order from their own private link (order/#CODE) at the discount set here.
+   Baristas receive the orders on the barista screen (barista/) with a loud alert and move them along.
+   Orders are not sent to DIMS: staff enter each one there with the discount shown. */
+const shopName = s => UI_LANG === "en" ? s.name_en : (s.name_ar || s.name_en);
+const shopLink = s => new URL("order/#" + s.token, location.href).href;
+const ORDER_ST = { new: ["جديد", "New", "warn"], accepted: ["قيد التحضير", "Being made", "warn"], ready: ["جاهز", "Ready", "ok"], done: ["تم التسليم", "Handed over", "ok"], cancelled: ["ألغاه المحل", "Cancelled by shop", "bad"], rejected: ["مرفوض", "Rejected", "bad"] };
+VIEWS.shops = async el => {
+  const mgr = can("site");
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const [shops, orders] = await Promise.all([
+    api.select("partner_shops", "select=*&order=created_at"),
+    api.select("shop_orders", `select=id,shop_id,shop_name,items,subtotal,discount_percent,discount,total,customer,status,created_at,updated_by_name&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=300`)
+  ]);
+  const again = () => VIEWS.shops(el);
+  const dayOf = d => new Date(d).toLocaleDateString("en-CA", { timeZone: C.tz });
+  const counted = orders.filter(o => !["cancelled", "rejected"].includes(o.status));
+  const todays = counted.filter(o => dayOf(o.created_at) === today());
+  const sum = (l, k) => l.reduce((a, o) => a + Number(o[k] || 0), 0);
+  const per = {}; counted.forEach(o => { const p = per[o.shop_id] || (per[o.shop_id] = { n: 0, total: 0, disc: 0 }); p.n++; p.total += Number(o.total); p.disc += Number(o.discount); });
+  const hrs = s => s.allowed_from && s.allowed_to ? `${s.allowed_from.slice(0, 5)}–${s.allowed_to.slice(0, 5)}` : L("كل الوقت", "Any time");
+  put(el, html`<div data-notr>${head(L("طلبات الجيران", "Neighbour orders"),
+      L("المحلات اللي جنبك تطلب من رابط خاص بكل محل، بالخصم اللي تحدده هنا. الباريستا يستلم الطلب على شاشة الطلبات بتنبيه صوتي، ويغيّر حالته والمحل يشوفها.",
+        "Shops next to you order from their own private link, at the discount you set here. The barista receives each order on the orders screen with an alert sound and moves it along, and the shop sees the status."),
+      html`<a class="btn primary" href="barista/" target="_blank" rel="noopener">${ico("ext")} ${L("شاشة الباريستا", "Barista screen")}</a>${mgr ? html`<button class="btn" id="s-new">${ico("plus")} ${L("محل جديد", "New shop")}</button>` : ""}`)}
+    <div class="grid g4">
+      <div class="stat"><b>${todays.length}</b><span>${L("طلبات اليوم", "Orders today")}</span></div>
+      <div class="stat"><b>${fmtMoney(sum(todays, "total"))}</b><span>${L("مبيعات اليوم بعد الخصم (درهم)", "Today after discount (AED)")}</span></div>
+      <div class="stat"><b>${fmtMoney(sum(todays, "discount"))}</b><span>${L("خصومات اليوم (درهم)", "Discounts today (AED)")}</span></div>
+      <div class="stat"><b>${counted.length}</b><span>${L("طلبات آخر ٧ أيام", "Orders, last 7 days")}</span></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>${L("المحلات", "Shops")}</h2>
+      <p class="hint">${L("كل محل له رابط سري خاص فيه — أرسله للمحل بس. إذا انتشر الرابط اضغط «رابط جديد» والقديم يوقف فوراً. المحل الموقوف ما يقدر يطلب.",
+        "Each shop has its own secret link — send it only to that shop. If the link gets out, press “New link” and the old one stops at once. A paused shop can't order.")}</p>
+      ${shops.length ? html`<div class="tbl-wrap"><table><thead><tr><th>${L("المحل", "Shop")}</th><th>${L("الخصم", "Discount")}</th><th>${L("أوقات الطلب", "Order hours")}</th><th>${L("حد يومي", "Daily limit")}</th><th>${L("آخر ٧ أيام", "Last 7 days")}</th><th>${L("فعّال", "Active")}</th><th></th></tr></thead><tbody>
+        ${shops.map(s => { const p = per[s.id] || { n: 0, total: 0, disc: 0 }; return html`<tr data-s="${s.id}">
+          <td><b>${shopName(s)}</b>${s.note ? html`<div class="hint" style="margin:2px 0 0">${s.note}</div>` : ""}</td>
+          <td><span class="pill ink">${s.discount_percent}%</span></td>
+          <td>${hrs(s)}</td>
+          <td class="num">${s.daily_limit || "—"}</td>
+          <td><span class="num">${p.n}</span> ${L("طلب", "orders")} · <span class="num">${fmtMoney(p.total)}</span><div class="hint" style="margin:0">${L("خصم", "discount")} ${fmtMoney(p.disc)}</div></td>
+          <td>${mgr ? html`<label class="switch"><input type="checkbox" data-act ${s.active ? "checked" : ""}></label>` : html`<span class="pill ${s.active ? "ok" : "warn"}">${s.active ? L("فعّال", "Active") : L("موقوف", "Paused")}</span>`}</td>
+          <td><div class="row">
+            <button class="btn sm" data-sa="copy">${ico("link")} ${L("نسخ الرابط", "Copy link")}</button>
+            <a class="btn sm" href="${shopLink(s)}" target="_blank" rel="noopener noreferrer">${ico("eye")} ${L("فتح", "Open")}</a>
+            ${mgr ? html`<button class="btn sm" data-sa="edit">${ico("edit")} ${L("تعديل", "Edit")}</button>
+            <button class="btn sm" data-sa="reset">${ico("key")} ${L("رابط جديد", "New link")}</button>
+            <button class="btn sm danger" data-sa="del" aria-label="${L("حذف المحل", "Delete shop")}">${ico("trash")}</button>` : ""}
+          </div></td></tr>`; })}
+      </tbody></table></div>` : html`<p class="empty">${L("ما فيه محلات بعد — اضغط «محل جديد».", "No shops yet — press “New shop”.")}</p>`}
+    </div>
+    <div class="card"><h2>${L("الطلبات — آخر ٧ أيام", "Orders — last 7 days")}</h2>
+      ${orders.length ? html`<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${L("الوقت", "Time")}</th><th>${L("المحل", "Shop")}</th><th>${L("الأصناف", "Items")}</th><th>${L("المجموع", "Subtotal")}</th><th>${L("الخصم", "Discount")}</th><th>${L("المطلوب", "To charge")}</th><th>${L("الحالة", "Status")}</th></tr></thead><tbody>
+        ${orders.map(o => { const st = ORDER_ST[o.status] || [o.status, o.status, ""]; return html`<tr>
+          <td class="num">${o.id}</td><td>${fmtDate(o.created_at)}</td>
+          <td>${o.shop_name}${o.customer ? html`<div class="hint" style="margin:0">${o.customer}</div>` : ""}</td>
+          <td>${(o.items || []).map(x => `${x.qty}× ${UI_LANG === "en" ? x.name_en : (x.name_ar || x.name_en)}`).join("، ")}</td>
+          <td class="num">${fmtMoney(o.subtotal)}</td><td class="num">${o.discount_percent}% · ${fmtMoney(o.discount)}</td><td class="num"><b>${fmtMoney(o.total)}</b></td>
+          <td><span class="pill ${st[2]}">${L(st[0], st[1])}</span>${o.updated_by_name ? html`<div class="hint" style="margin:0">${o.updated_by_name}</div>` : ""}</td></tr>`; })}
+      </tbody></table></div>` : html`<p class="empty">${L("ما فيه طلبات بعد.", "No orders yet.")}</p>`}
+    </div>
+    <div class="card"><h2>${L("طريقة الاستخدام", "How it works")}</h2><ol class="hint" style="margin:0;padding-inline-start:18px;line-height:1.9">
+      <li>${L("على جهاز الأندرويد عند الكاونتر: افتح «شاشة الباريستا»، سجّل دخول، واضغط «ابدأ استقبال الطلبات». من قائمة كروم اختر «إضافة إلى الشاشة الرئيسية» عشان تنفتح مثل التطبيق. خل الجهاز على الشاحن والصوت عالي.",
+        "On the Android device at the counter: open the barista screen, sign in, and press “Start receiving orders”. In Chrome's menu choose “Add to Home screen” so it opens like an app. Keep it charging with the volume up.")}</li>
+      <li>${L("الباريستا لازم يكون عنده صلاحية «استقبال طلبات الجيران» من صفحة الفريق.", "The barista needs the “Receive neighbour orders” permission on the Team page.")}</li>
+      <li>${L("الطلب الجديد يرن بصوت عالي لين أحد يضغط «استلام». بعدها «جاهز» ثم «تم التسليم»، والمحل يشوف كل خطوة. إذا المحل ألغى الطلب يطلع صوت مختلف.", "A new order rings loudly until someone presses “Accept”. Then “Ready”, then “Handed over”, and the shop sees each step. If the shop cancels, a different sound plays.")}</li>
+      <li>${L("سجّل كل طلب في DIMS مع الخصم المكتوب على الطلب.", "Enter each order in DIMS with the discount shown on it.")}</li>
+    </ol></div></div>`);
+
+  const form = s => html`<div class="grid" data-notr>
+      <div class="grid g2">
+        <div class="f"><label>${L("اسم المحل (إنجليزي) *", "Shop name (English) *")}</label><input type="text" name="name_en" dir="ltr" maxlength="80" required value="${s.name_en || ""}"></div>
+        <div class="f"><label>${L("اسم المحل (عربي)", "Shop name (Arabic)")}</label><input type="text" name="name_ar" dir="rtl" maxlength="80" value="${s.name_ar || ""}"></div>
+      </div>
+      <div class="grid g3">
+        <div class="f"><label>${L("نسبة الخصم %", "Discount %")}</label><input type="number" name="discount_percent" class="num" min="0" max="90" inputmode="numeric" value="${s.discount_percent ?? 10}"></div>
+        <div class="f"><label>${L("الطلب من الساعة — اختياري", "Ordering from — optional")}</label><input type="time" name="allowed_from" value="${(s.allowed_from || "").slice(0, 5)}"></div>
+        <div class="f"><label>${L("إلى الساعة — اختياري", "Until — optional")}</label><input type="time" name="allowed_to" value="${(s.allowed_to || "").slice(0, 5)}"></div>
+      </div>
+      <div class="grid g2">
+        <div class="f"><label>${L("أقصى عدد طلبات في اليوم — اختياري", "Most orders per day — optional")}</label><input type="number" name="daily_limit" class="num" min="1" max="500" inputmode="numeric" value="${s.daily_limit || ""}"></div>
+        <div class="f"><label>${L("ملاحظة (للفريق فقط)", "Note (team only)")}</label><input type="text" name="note" maxlength="500" value="${s.note || ""}"></div>
+      </div>
+      <label class="check"><span class="switch"><input type="checkbox" name="active" ${s.active ? "checked" : ""}></span> ${L("فعّال — المحل يقدر يطلب الحين", "Active — the shop can order now")}</label>
+    </div>`;
+  const read = f => {
+    const n = v => v === "" ? null : Number(v);
+    const row = { name_en: f.name_en.value.trim(), name_ar: f.name_ar.value.trim() || null, discount_percent: n(f.discount_percent.value) ?? 0,
+      allowed_from: f.allowed_from.value || null, allowed_to: f.allowed_to.value || null, daily_limit: n(f.daily_limit.value), note: f.note.value.trim() || null, active: f.active.checked };
+    if (!row.name_en) throw new Error(L("اكتب اسم المحل بالإنجليزي", "Enter the shop name in English"));
+    if (!(row.discount_percent >= 0 && row.discount_percent <= 90)) throw new Error(L("الخصم بين 0 و 90", "Discount must be 0 to 90"));
+    if (!!row.allowed_from !== !!row.allowed_to) throw new Error(L("اكتب وقت البداية والنهاية مع بعض أو خلهم فاضيين", "Fill in both times or leave both empty"));
+    return row;
+  };
+  if (mgr) $("#s-new").onclick = () => modal(L("محل جديد", "New shop"), form({}), { wide: true, submit: L("إضافة", "Add"), onSubmit: async f => {
+    const s = await api.insert("partner_shops", read(f)); toast(L("انضاف المحل — انسخ الرابط وأرسله له", "Shop added — copy its link and send it to them"), "ok"); again(); return !!s; } });
+  el.onclick = async e => {
+    const b = e.target.closest("[data-sa]"); if (!b) return;
+    const s = shops.find(x => x.id === b.closest("[data-s]").dataset.s); if (!s) return;
+    const a = b.dataset.sa;
+    if (a === "copy") return copyText(shopLink(s), L("انتسخ رابط المحل", "Shop link copied"));
+    if (a === "edit") return modal(L("تعديل المحل", "Edit shop"), form(s), { wide: true, onSubmit: async f => { await api.update("partner_shops", `id=eq.${s.id}`, read(f)); toast(L("انحفظ", "Saved"), "ok"); again(); return true; } });
+    if (a === "reset") {
+      if (!await confirmBox(L("رابط جديد", "New link"), L("الرابط القديم يوقف فوراً، ولازم ترسل الرابط الجديد للمحل. تكمل؟", "The old link stops working at once, and you'll need to send the new link to the shop. Continue?"), { danger: false, yes: L("رابط جديد", "New link") })) return;
+      await busy(b, async () => { await api.rpc("shop_reset_link", { p_id: s.id }); toast(L("صار للمحل رابط جديد — انسخه وأرسله", "The shop has a new link — copy and send it"), "ok"); again(); });
+      return;
+    }
+    if (a === "del") {
+      if ((per[s.id] || {}).n || orders.some(o => o.shop_id === s.id)) return toast(L("المحل عنده طلبات — أوقفه بدل الحذف عشان يبقى السجل", "This shop has orders — pause it instead so the record stays"), "bad");
+      if (!await confirmBox(L("حذف المحل", "Delete shop"), L("يختفي المحل ورابطه يوقف. تكمل؟", "The shop is removed and its link stops. Continue?"))) return;
+      await busy(b, async () => { await api.remove("partner_shops", `id=eq.${s.id}`); toast(L("انحذف", "Deleted"), "ok"); again(); });
+    }
+  };
+  el.onchange = async e => {
+    const c = e.target.closest("[data-act]"); if (!c) return;
+    const s = shops.find(x => x.id === c.closest("[data-s]").dataset.s);
+    await busy(null, async () => { await api.update("partner_shops", `id=eq.${s.id}`, { active: c.checked }); toast(c.checked ? L("المحل يقدر يطلب الحين", "The shop can order now") : L("المحل موقوف", "Shop paused"), "ok"); });
+    again();
+  };
+};
+
 VIEWS.backups = async el => {
   const [snaps, hist] = await Promise.all([
     api.select("snapshots", "select=id,label,kind,bytes,created_at,created_by_name&order=created_at.desc&limit=200"),

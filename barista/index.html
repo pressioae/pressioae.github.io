@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>pressio — طلبات الجيران</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#3F322B">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://sfhqhrqrmakypptqtbxf.supabase.co" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Jost:wght@400;500&display=swap">
+<style>
+:root{--bg:#2B221D;--panel:#3A2E27;--card:#F8F3EC;--line:#D8CABA;--ink:#3F322B;--ink-2:#6B584C;--muted:#8E7A6B;--clay:#A25B4A;--ok:#5E7355;--warn:#C98A2E;--bad:#B0412F;
+  font-family:"IBM Plex Sans Arabic","Jost",system-ui,sans-serif}
+html[lang=en]{font-family:"Jost","IBM Plex Sans Arabic",system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:var(--bg);color:#F3ECE3;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.top{display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:#211A16;position:sticky;top:0;z-index:4}
+.logo{width:90px;aspect-ratio:700/186;background:#F3ECE3;-webkit-mask:url(../images/logo.webp) center/contain no-repeat;mask:url(../images/logo.webp) center/contain no-repeat}
+.ttl{font-weight:600;font-size:17px}
+.sp{flex:1}
+.dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#D9CABC}
+.dot i{width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.dot.live i{background:#7FBF6A;box-shadow:0 0 0 4px rgba(127,191,106,.2)}
+.dot.off i{background:var(--bad)}
+.tb{border:1px solid #5A4A40;background:transparent;color:#F3ECE3;border-radius:999px;height:38px;padding:0 14px;font-size:13.5px}
+.tb.on{background:#F3ECE3;color:var(--ink)}
+/* new order alert */
+.alert{margin:12px 16px 0;border-radius:22px;padding:16px 18px;background:var(--clay);color:#fff;display:flex;align-items:center;gap:14px;animation:pulse 1s ease-in-out infinite}
+.alert .big{font-size:24px;font-weight:600;line-height:1.2}
+.alert .sm{font-size:15px;opacity:.92}
+.alert .ab{background:#fff;color:var(--clay);border:0;border-radius:999px;min-height:56px;padding:0 26px;font-size:18px;font-weight:600}
+.alert .ab.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);font-size:14px;min-height:44px;padding:0 14px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(162,91,74,.7)}50%{box-shadow:0 0 0 14px rgba(162,91,74,0)}}
+body.ringing{animation:bgflash 1s steps(2) infinite}
+@keyframes bgflash{50%{background:#4A2A22}}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 16px 90px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.col{background:var(--panel);border-radius:20px;padding:10px;min-height:120px}
+.col h2{margin:4px 6px 10px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.col h2 .n{background:#F3ECE3;color:var(--ink);border-radius:999px;font-size:13px;padding:0 9px;min-width:26px;text-align:center}
+.col.c-new h2{color:#F2B9A9}.col.c-accepted h2{color:#F1D29A}.col.c-ready h2{color:#B9DCA9}
+.empty{color:#A8968A;font-size:14px;padding:12px 6px}
+.ord{background:var(--card);color:var(--ink);border-radius:16px;padding:12px;margin-bottom:10px;border-inline-start:8px solid var(--line);transition:transform .2s}
+.ord.s-new{border-color:var(--clay)}.ord.s-accepted{border-color:var(--warn)}.ord.s-ready{border-color:var(--ok)}
+.ord.hl{animation:hl 1.4s ease 2}
+@keyframes hl{50%{transform:scale(1.02);box-shadow:0 0 0 4px #F1D29A}}
+.ord.gone{background:#F4DEDA}
+.oh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.oh .shop{font-weight:600;font-size:18px}
+.oh .num{font-family:"Jost",sans-serif;color:var(--muted);font-size:14px}
+.oh .age{margin-inline-start:auto;font-size:13px;color:var(--muted);font-family:"Jost",sans-serif}
+.oh .age.late{color:var(--bad);font-weight:600}
+.badge{background:var(--clay);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:500}
+.who{font-size:14px;color:var(--ink-2);margin-top:2px}
+.lines{margin:8px 0;padding:0;list-style:none;font-size:16.5px}
+.lines li{display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed #E2D6C8}
+.lines b{min-width:30px;font-family:"Jost",sans-serif}
+.note{background:#FBF1E3;border-radius:10px;padding:6px 10px;font-size:14.5px;margin:6px 0;color:#6E4A1C}
+.money{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--ink-2);direction:ltr;justify-content:flex-end}
+.money .pay{font-size:17px;font-weight:600;color:var(--ink)}
+.acts{display:flex;gap:8px;margin-top:10px}
+.ob{flex:1;min-height:52px;border-radius:14px;border:0;font-size:17px;font-weight:600;color:#fff;background:var(--ink)}
+.ob.acc{background:var(--clay)}.ob.rdy{background:var(--warn)}.ob.dn{background:var(--ok)}
+.ob.ghost{flex:0 0 auto;background:transparent;color:var(--ink-2);border:1px solid var(--line);font-size:14px;font-weight:500;padding:0 12px}
+.foot{position:fixed;inset:auto 0 0 0;background:#211A16;color:#D9CABC;font-size:13.5px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.foot b{color:#F3ECE3}
+/* start / login overlay */
+.over{position:fixed;inset:0;z-index:10;background:rgba(33,26,22,.97);display:grid;place-items:center;padding:20px}
+.box{width:min(420px,100%);background:var(--card);color:var(--ink);border-radius:24px;padding:24px;text-align:center}
+.box h1{margin:6px 0 6px;font-size:22px}
+.box p{margin:0 0 14px;color:var(--ink-2);font-size:15px}
+.box input{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;direction:ltr;text-align:left}
+.box .go{width:100%;min-height:58px;margin-top:14px;border-radius:999px;border:0;background:var(--ink);color:#F8F3EC;font-size:18px;font-weight:600}
+.box .msg{color:var(--bad);min-height:20px;font-size:14px;margin-top:8px}
+.box .lnk{background:none;border:0;color:var(--ink-2);text-decoration:underline;margin-top:10px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:12;background:#F3ECE3;color:var(--ink);border-radius:999px;padding:10px 18px;font-size:15px;box-shadow:0 10px 30px -10px rgba(0,0,0,.6)}
+.toast.bad{background:var(--bad);color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><span class="logo" aria-label="pressio"></span><span class="ttl" id="ttl"></span><span class="sp"></span>
+  <span class="dot" id="dot"><i></i><span id="dott"></span></span>
+  <button type="button" class="tb on" id="snd"></button>
+  <button type="button" class="tb" id="test"></button>
+  <button type="button" class="tb" id="lang"></button>
+  <button type="button" class="tb" id="out"></button>
+</header>
+<div id="alert"></div>
+<section class="cols">
+  <div class="col c-new"><h2><span id="h-new"></span><span class="n" id="n-new">0</span></h2><div id="l-new"></div></div>
+  <div class="col c-accepted"><h2><span id="h-accepted"></span><span class="n" id="n-accepted">0</span></h2><div id="l-accepted"></div></div>
+  <div class="col c-ready"><h2><span id="h-ready"></span><span class="n" id="n-ready">0</span></h2><div id="l-ready"></div></div>
+</section>
+<footer class="foot" id="foot"></footer>
+<div class="over" id="over"><div class="box" id="obox"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../assets/config.js?v=2"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.PRESSIO, TZ = C.tz || "Asia/Dubai";
+  var LKEY = "pressio_barista_lang", lang = (function () { try { return localStorage.getItem(LKEY); } catch (e) { return null; } })() || "ar";
+  var T = {
+    ar: { ttl: "طلبات الجيران", live: "متصل", conn: "يتصل…", off: "غير متصل", sndOn: "الصوت شغّال", sndOff: "الصوت مقفول", test: "تجربة الصوت", other: "English", out: "خروج",
+      hnew: "طلبات جديدة", hacc: "قيد التحضير", hrdy: "جاهز للاستلام", none: "ما فيه", newOrder: "طلب جديد", from: "من", items: "أصناف", accept: "استلام الطلب", accept1: "استلام",
+      silence: "إسكات دقيقة", reject: "رفض", ready: "جاهز", done: "تم التسليم", back: "رجوع", pay: "المطلوب", sub: "المجموع", disc: "خصم", min: "د",
+      start: "ابدأ استقبال الطلبات", startP: "اضغط مرة وحدة عشان يشتغل صوت التنبيه وتبقى الشاشة شغّالة. خلّ الجهاز على الشاحن وعلى هذه الصفحة.",
+      login: "دخول الباريستا", loginP: "نفس إيميل وكلمة سر لوحة pressio. لازم يكون عندك صلاحية «استقبال طلبات الجيران».", email: "الإيميل", pw: "كلمة السر", signin: "دخول",
+      noPerm: "حسابك ما عنده صلاحية استقبال طلبات الجيران. اطلبها من المالك (صفحة الفريق).", bad: "الإيميل أو كلمة السر غلط",
+      cancelled: "ألغاه المحل", today: "اليوم", orders: "طلب", afterDisc: "بعد الخصم", discGiven: "خصومات", dims: "سجّل كل طلب في DIMS مع الخصم المكتوب.",
+      rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
+    en: { ttl: "Neighbour orders", live: "Live", conn: "Connecting…", off: "Offline", sndOn: "Sound on", sndOff: "Sound off", test: "Test sound", other: "عربي", out: "Sign out",
+      hnew: "New orders", hacc: "Being made", hrdy: "Ready for pickup", none: "None", newOrder: "New order", from: "from", items: "items", accept: "Accept order", accept1: "Accept",
+      silence: "Silence 1 min", reject: "Reject", ready: "Ready", done: "Handed over", back: "Back", pay: "To charge", sub: "Subtotal", disc: "Discount", min: "min",
+      start: "Start receiving orders", startP: "Tap once so the alert sound can play and the screen stays on. Keep the device charging and on this page.",
+      login: "Barista sign in", loginP: "Same email and password as the pressio panel. You need the “Receive neighbour orders” permission.", email: "Email", pw: "Password", signin: "Sign in",
+      noPerm: "Your account can't receive neighbour orders. Ask the owner to give you the permission (Team page).", bad: "Wrong email or password",
+      cancelled: "Cancelled by the shop", today: "Today", orders: "orders", afterDisc: "after discount", discGiven: "discounts", dims: "Enter every order in DIMS with the discount shown.",
+      rejectQ: "Reject this order? The shop will see it was rejected.", notif: "New order from", moved: "Status changed", err: "Something went wrong — try again" }
+  };
+  var t = function (k) { return T[lang][k] || k; };
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var money = function (n) { return "AED " + Number(n || 0).toFixed(2); };
+  var nm = function (o) { return (lang === "ar" ? (o.name_ar || o.name_en) : (o.name_en || o.name_ar)) || ""; };
+  function toast(m, bad) { var d = document.createElement("div"); d.className = "toast" + (bad ? " bad" : ""); d.textContent = m; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+
+  var sb = window.supabase.createClient(C.url, C.key, { auth: { storageKey: "pressio_barista_v1", persistSession: true, autoRefreshToken: true } });
+  var orders = {}, hlUntil = {}, soundOn = true, silencedUntil = 0, started = false, channel = null, wake = null, me = null;
+
+  /* ---------------- sounds (made in the browser, no files) ----------------
+     NEW ORDER : loud rising three-note alarm, repeats every 2.5 s until someone accepts or rejects
+     CANCELLED : two falling low notes, once (the shop cancelled)
+     STATUS    : short soft double tick, once (an order moved on another device)              */
+  var ac = null;
+  function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) {} return ac; }
+  function tone(f, at, dur, type, vol) {
+    var a = audio(); if (!a) return; var o = a.createOscillator(), g = a.createGain();
+    o.type = type || "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination);
+    var s = a.currentTime + at; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol || 0.5, s + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+    o.start(s); o.stop(s + dur + 0.05);
+  }
+  var SOUND = {
+    newOrder: function () { for (var r = 0; r < 2; r++) { tone(880, r * 0.62, 0.18, "square", 0.55); tone(1175, r * 0.62 + 0.18, 0.18, "square", 0.55); tone(1568, r * 0.62 + 0.36, 0.24, "square", 0.6); } },
+    cancelled: function () { tone(523, 0, 0.35, "sawtooth", 0.35); tone(392, 0.35, 0.55, "sawtooth", 0.35); },
+    status: function () { tone(1320, 0, 0.07, "sine", 0.3); tone(1760, 0.1, 0.09, "sine", 0.3); }
+  };
+  function play(k) { if (soundOn && started) SOUND[k](); }
+
+  /* ---------------- ringing loop for new orders ---------------- */
+  var ringT = null;
+  function newOnes() { return Object.values(orders).filter(function (o) { return o.status === "new"; }); }
+  function ring() {
+    var n = newOnes().length, ringing = n > 0 && Date.now() > silencedUntil;
+    document.body.classList.toggle("ringing", ringing);
+    if (ringing && !ringT) { play("newOrder"); ringT = setInterval(function () { if (newOnes().length && Date.now() > silencedUntil) play("newOrder"); else stopRing(); }, 2500); }
+    if (!ringing) stopRing();
+    document.title = n ? "(" + n + ") " + t("newOrder") + " — pressio" : "pressio — " + t("ttl");
+  }
+  function stopRing() { if (ringT) { clearInterval(ringT); ringT = null; } document.body.classList.remove("ringing"); }
+
+  /* ---------------- painting ---------------- */
+  function age(o) { var m = Math.max(0, Math.round((Date.now() - new Date(o.created_at).getTime()) / 60000)); return m; }
+  function card(o) {
+    var a = age(o), late = (o.status === "new" && a >= 3) || (o.status === "accepted" && a >= 15);
+    var acts = o.status === "new" ? '<button class="ob acc" data-s="accepted" data-id="' + o.id + '">' + t("accept1") + '</button><button class="ob ghost" data-s="rejected" data-id="' + o.id + '">' + t("reject") + "</button>"
+      : o.status === "accepted" ? '<button class="ob rdy" data-s="ready" data-id="' + o.id + '">' + t("ready") + '</button><button class="ob ghost" data-s="new" data-id="' + o.id + '">' + t("back") + "</button>"
+      : o.status === "ready" ? '<button class="ob dn" data-s="done" data-id="' + o.id + '">' + t("done") + '</button><button class="ob ghost" data-s="accepted" data-id="' + o.id + '">' + t("back") + "</button>" : "";
+    return '<div class="ord s-' + o.status + ((hlUntil[o.id] || 0) > Date.now() ? " hl" : "") + '" id="o-' + o.id + '"><div class="oh"><span class="shop">' + esc(o.shop_name) + "</span>" +
+      (o.discount_percent ? '<span class="badge">' + o.discount_percent + "% " + t("disc") + "</span>" : "") +
+      '<span class="num">#' + o.id + '</span><span class="age' + (late ? " late" : "") + '">' + a + " " + t("min") + "</span></div>" +
+      (o.customer ? '<div class="who">' + esc(o.customer) + "</div>" : "") +
+      '<ul class="lines">' + (o.items || []).map(function (x) { return "<li><b>" + x.qty + "×</b><span>" + esc(nm(x)) + "</span></li>"; }).join("") + "</ul>" +
+      (o.note ? '<div class="note">' + esc(o.note) + "</div>" : "") +
+      '<div class="money"><span>' + t("sub") + " " + money(o.subtotal) + "</span>" + (Number(o.discount) ? "<span>−" + money(o.discount) + "</span>" : "") + '<span class="pay">' + t("pay") + " " + money(o.total) + "</span></div>" +
+      '<div class="acts">' + acts + "</div></div>";
+  }
+  function paint() {
+    ["new", "accepted", "ready"].forEach(function (s) {
+      var list = Object.values(orders).filter(function (o) { return o.status === s; }).sort(function (a, b) { return a.id - b.id; });
+      $("#n-" + s).textContent = list.length;
+      $("#l-" + s).innerHTML = list.length ? list.map(card).join("") : '<div class="empty">' + t("none") + "</div>";
+    });
+    var nw = newOnes();
+    $("#alert").innerHTML = nw.length ? '<div class="alert"><div class="sp"><div class="big">' + t("newOrder") + " " + t("from") + " " + esc(nw[0].shop_name) +
+      (nw[0].discount_percent ? " · " + nw[0].discount_percent + "%" : "") + (nw.length > 1 ? " (+" + (nw.length - 1) + ")" : "") + '</div><div class="sm">' +
+      (nw[0].items || []).reduce(function (a, x) { return a + x.qty; }, 0) + " " + t("items") + " · " + t("pay") + " " + money(nw[0].total) + "</div></div>" +
+      '<button class="ab" data-s="accepted" data-id="' + nw[0].id + '">' + t("accept") + '</button><button class="ab ghost" id="sil">' + t("silence") + "</button></div>" : "";
+    var sil = $("#sil"); if (sil) sil.onclick = function () { silencedUntil = Date.now() + 60000; stopRing(); setTimeout(ring, 60500); };
+    ring(); paintFoot();
+  }
+  var todayStats = { n: 0, total: 0, disc: 0 };
+  function paintFoot() {
+    $("#foot").innerHTML = "<span>" + t("today") + ": <b>" + todayStats.n + "</b> " + t("orders") + " · <b>" + money(todayStats.total) + "</b> " + t("afterDisc") + " · " + t("discGiven") + " " + money(todayStats.disc) + "</span><span class=\"sp\"></span><span>" + t("dims") + "</span>";
+  }
+  function labels() {
+    document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    $("#ttl").textContent = t("ttl"); $("#h-new").textContent = t("hnew"); $("#h-accepted").textContent = t("hacc"); $("#h-ready").textContent = t("hrdy");
+    $("#snd").textContent = soundOn ? t("sndOn") : t("sndOff"); $("#snd").classList.toggle("on", soundOn);
+    $("#test").textContent = t("test"); $("#lang").textContent = t("other"); $("#out").textContent = t("out");
+    setDot(dotState);
+  }
+  var dotState = "conn";
+  function setDot(s) { dotState = s; $("#dot").className = "dot " + (s === "live" ? "live" : s === "off" ? "off" : ""); $("#dott").textContent = t(s); }
+
+  /* ---------------- data ---------------- */
+  function dayStart() { var d = new Date().toLocaleDateString("en-CA", { timeZone: TZ }); return new Date(d + "T00:00:00+04:00").toISOString(); }
+  function load(first) {
+    return sb.from("shop_orders").select("*").or('status.in.(new,accepted,ready),created_at.gte."' + dayStart() + '"').order("id", { ascending: false }).limit(200)
+      .then(function (r) {
+        if (r.error) throw r.error;
+        var fresh = {}, ds = dayStart();
+        todayStats = { n: 0, total: 0, disc: 0 };
+        (r.data || []).forEach(function (o) {
+          if (o.created_at >= ds && ["cancelled", "rejected"].indexOf(o.status) < 0) { todayStats.n++; todayStats.total += Number(o.total); todayStats.disc += Number(o.discount); }
+          if (["new", "accepted", "ready"].indexOf(o.status) >= 0) fresh[o.id] = o;
+        });
+        var arrived = first ? [] : Object.keys(fresh).filter(function (id) { return !orders[id]; });
+        arrived.forEach(function (id) { hl(id); notify(fresh[id]); });
+        orders = fresh; paint();
+        if (arrived.some(function (id) { return fresh[id].status === "new"; })) alertNew();
+      });
+  }
+  function onChange(p) {
+    var o = p.new, old = orders[o.id];
+    if (p.eventType === "INSERT") { hl(o.id); orders[o.id] = o; notify(o); paint(); alertNew(); load(false).catch(function () {}); return; }
+    else if (p.eventType === "UPDATE") {
+      if (o.status === "cancelled") { delete orders[o.id]; play("cancelled"); toast("#" + o.id + " · " + o.shop_name + " — " + t("cancelled"), true); }
+      else if (["done", "rejected"].indexOf(o.status) >= 0) { delete orders[o.id]; if (!mine[o.id]) play("status"); }
+      else { if (old && old.status !== o.status && !mine[o.id]) { play("status"); hl(o.id); } orders[o.id] = o; }
+      delete mine[o.id];
+    }
+    paint(); load(false).catch(function () {});
+  }
+  function hl(id) { hlUntil[id] = Date.now() + 3000; }
+  // a new order always sounds straight away, even if the alarm is already going
+  function alertNew() { if (Date.now() > silencedUntil) { stopRing(); ring(); } }
+  function notify(o) {
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      try { new Notification(t("notif") + " " + o.shop_name, { body: (o.items || []).map(function (x) { return x.qty + "× " + nm(x); }).join(", "), tag: "o" + o.id, renotify: true, requireInteraction: true }); } catch (e) {}
+    }
+  }
+  function subscribe() {
+    if (channel) sb.removeChannel(channel);
+    setDot("conn");
+    channel = sb.channel("shop-orders").on("postgres_changes", { event: "*", schema: "public", table: "shop_orders" }, onChange)
+      .subscribe(function (st) { if (st === "SUBSCRIBED") { setDot("live"); load(false).catch(function () {}); } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { setDot("off"); } });
+  }
+
+  /* ---------------- actions ---------------- */
+  var mine = {};
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-s]"); if (!b) return;
+    var id = Number(b.dataset.id), s = b.dataset.s;
+    if (s === "rejected" && !confirm(t("rejectQ"))) return;
+    b.disabled = true; mine[id] = true;
+    sb.rpc("order_set_status", { p_id: id, p_status: s }).then(function (r) {
+      if (r.error) throw r.error;
+      var o = r.data; if (["done", "rejected"].indexOf(o.status) >= 0) delete orders[o.id]; else orders[o.id] = o;
+      if (s === "accepted") stopRing();
+      paint();
+    }).catch(function (er) { b.disabled = false; delete mine[id]; toast((er && er.message) || t("err"), true); load(false).catch(function () {}); });
+  });
+  $("#snd").onclick = function () { soundOn = !soundOn; if (!soundOn) stopRing(); labels(); ring(); };
+  $("#test").onclick = function () { audio(); SOUND.newOrder(); setTimeout(SOUND.status, 1600); setTimeout(SOUND.cancelled, 2300); };
+  $("#lang").onclick = function () { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem(LKEY, lang); } catch (x) {} labels(); paint(); if (!started) showOverlay(); };
+  $("#out").onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+
+  function keepAwake() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && started) { keepAwake(); load(false).catch(function () {}); } });
+
+  /* ---------------- sign in and start ---------------- */
+  function showOverlay(msg) {
+    var o = $("#over"); o.hidden = false;
+    if (!me) {
+      $("#obox").innerHTML = '<span class="logo" style="background:var(--ink);margin:0 auto;display:block"></span><h1>' + t("login") + "</h1><p>" + t("loginP") + '</p><form id="lf"><input id="em" type="email" autocomplete="username" placeholder="' + t("email") + '" required><input id="pw" type="password" autocomplete="current-password" placeholder="' + t("pw") + '" required><button class="go" type="submit">' + t("signin") + '</button><div class="msg" id="lmsg">' + esc(msg || "") + "</div></form>";
+      $("#lf").onsubmit = function (e) {
+        e.preventDefault(); $("#lmsg").textContent = "";
+        sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value }).then(function (r) { if (r.error) throw r.error; return boot(); })
+          .catch(function (er) { $("#lmsg").textContent = /invalid/i.test(er && er.message) ? t("bad") : ((er && er.message) || t("err")); });
+      };
+    } else {
+      $("#obox").innerHTML = '<span class="logo" style="background:var(--ink);margin:0 auto;display:block"></span><h1>' + t("ttl") + "</h1><p>" + t("startP") + '</p><button class="go" id="go">' + t("start") + "</button>" + '<div class="msg">' + esc(msg || "") + "</div>";
+      $("#go").onclick = function () {
+        started = true; audio(); SOUND.status(); keepAwake();
+        if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(function () {});
+        $("#over").hidden = true; stopRing(); ring();
+      };
+    }
+  }
+  function boot() {
+    return sb.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session; if (!s) { me = null; showOverlay(); return; }
+      return sb.from("staff").select("id,full_name,role,active,perms").eq("id", s.user.id).maybeSingle().then(function (q) {
+        var st = q.data; var ok = st && st.active && (st.role === "admin" || (st.perms || []).indexOf("orders") >= 0 || (st.perms || []).indexOf("site") >= 0);
+        if (!ok) { me = null; return sb.auth.signOut().then(function () { showOverlay(t("noPerm")); }); }
+        me = st; showOverlay();
+        return load(true).then(subscribe);
+      });
+    }).catch(function (e) { showOverlay((e && e.message) || t("err")); });
+  }
+  // safety net: even if the live connection drops, check every 15 seconds
+  setInterval(function () { if (me) load(false).catch(function () { setDot("off"); }); }, 15000);
+  setInterval(function () { if (me) paint(); }, 30000);   // refresh the minute counters
+  window.addEventListener("online", function () { if (me) subscribe(); });
+  labels(); boot();
+})();
+</script>
+</body>
+</html>
