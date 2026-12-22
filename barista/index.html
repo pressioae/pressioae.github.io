@@ -68,6 +68,20 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 .ob{flex:1;min-height:52px;border-radius:14px;border:0;font-size:17px;font-weight:600;color:#fff;background:var(--ink)}
 .ob.acc{background:var(--clay)}.ob.rdy{background:var(--warn)}.ob.dn{background:var(--ok)}
 .ob.ghost{flex:0 0 auto;background:transparent;color:var(--ink-2);border:1px solid var(--line);font-size:14px;font-weight:500;padding:0 12px}
+.code{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#3F322B;color:#F8F3EC;border-radius:12px;padding:8px 12px;margin:8px 0}
+.code b{font-family:"Jost",ui-monospace,monospace;font-size:24px;letter-spacing:.18em;direction:ltr}
+.code span{font-size:13.5px;opacity:.9}
+.panel{position:fixed;inset:0;z-index:9;background:rgba(33,26,22,.96);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 16px 30px}
+.panel .in{max-width:900px;margin:0 auto;background:var(--card);color:var(--ink);border-radius:22px;padding:18px}
+.panel h2{margin:0 0 4px;font-size:20px}.panel h3{margin:18px 0 6px;font-size:15px;color:var(--ink-2)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{background:#EFE7DC;border-radius:14px;padding:10px}.stats b{display:block;font-size:20px;font-family:"Jost",sans-serif;direction:ltr;text-align:start}.stats span{font-size:12.5px;color:var(--ink-2)}
+.panel table{width:100%;border-collapse:collapse;font-size:14.5px}.panel td,.panel th{padding:6px 4px;border-bottom:1px solid #E6DACC;text-align:start}.panel th{color:var(--muted);font-weight:500;font-size:13px}
+.panel td.n{font-family:"Jost",sans-serif;direction:ltr;text-align:end;white-space:nowrap}
+.pbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.pbtns button{min-height:46px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#F8F3EC;padding:0 18px;font-size:15px}
+.pbtns button.ghost{background:transparent;color:var(--ink)}
+.st{font-size:12px;padding:1px 8px;border-radius:999px;background:#EDE3D6;white-space:nowrap}.st.done{background:#E3E9DF;color:var(--ok)}.st.cancelled,.st.rejected{background:#F4DEDA;color:var(--bad)}.st.new{background:#F4DEDA;color:var(--clay)}.st.ready{background:var(--ok);color:#fff}
 .foot{position:fixed;inset:auto 0 0 0;background:#211A16;color:#D9CABC;font-size:13.5px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .foot b{color:#F3ECE3}
 /* start / login overlay */
@@ -87,6 +101,8 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 <body>
 <header class="top"><span class="logo" aria-label="pressio"></span><span class="ttl" id="ttl"></span><span class="sp"></span>
   <span class="dot" id="dot"><i></i><span id="dott"></span></span>
+  <button type="button" class="tb" id="day"></button>
+  <button type="button" class="tb" id="batt" hidden></button>
   <button type="button" class="tb on" id="snd"></button>
   <button type="button" class="tb" id="test"></button>
   <button type="button" class="tb" id="lang"></button>
@@ -100,6 +116,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 </section>
 <footer class="foot" id="foot"></footer>
 <div class="over" id="over"><div class="box" id="obox"></div></div>
+<div class="panel" id="panel" hidden><div class="in" id="pin"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="../assets/config.js?v=2"></script>
@@ -116,7 +133,10 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       login: "دخول الباريستا", loginP: "نفس إيميل وكلمة سر لوحة pressio. لازم يكون عندك صلاحية «استقبال طلبات الجيران».", email: "الإيميل", pw: "كلمة السر", signin: "دخول",
       noPerm: "حسابك ما عنده صلاحية استقبال طلبات الجيران. اطلبها من المالك (صفحة الفريق).", bad: "الإيميل أو كلمة السر غلط",
       cancelled: "ألغاه المحل", today: "اليوم", orders: "طلب", afterDisc: "بعد الخصم", discGiven: "خصومات", dims: "سجّل كل طلب في DIMS مع الخصم المكتوب.",
-      noDisc: "بدون خصم", rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
+      noDisc: "بدون خصم", dayBtn: "تقرير اليوم", dayTitle: "تقرير اليوم", ordersN: "عدد الطلبات", gross: "المجموع قبل الخصم", discT: "الخصم", net: "الصافي",
+      byShop: "حسب المحل", byItem: "حسب الصنف", history: "كل طلبات اليوم", time: "الوقت", shop: "المحل", status: "الحالة", qty: "العدد", amount: "المبلغ", share: "مشاركة التقرير", copy: "نسخ", close: "إغلاق",
+      copied: "انتسخ التقرير", noToday: "ما فيه طلبات اليوم بعد.", useDims: "في DIMS: خصم", onDrinks: "على المشروبات · الكود", st_new: "جديد", st_accepted: "قيد التحضير", st_ready: "جاهز", st_done: "تم التسليم", st_cancelled: "ألغاه المحل", st_rejected: "مرفوض",
+      batt: "إعدادات البطارية", notCounted: "الملغية والمرفوضة ما تنحسب.", repHead: "تقرير طلبات الجيران", rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
     en: { ttl: "Neighbour orders", live: "Live", conn: "Connecting…", off: "Offline", sndOn: "Sound on", sndOff: "Sound off", test: "Test sound", other: "عربي", out: "Sign out",
       hnew: "New orders", hacc: "Being made", hrdy: "Ready for pickup", none: "None", newOrder: "New order", from: "from", items: "items", accept: "Accept order", accept1: "Accept",
       silence: "Silence 1 min", reject: "Reject", ready: "Ready", done: "Handed over", back: "Back", pay: "To charge", sub: "Subtotal", disc: "Discount", min: "min",
@@ -124,7 +144,10 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       login: "Barista sign in", loginP: "Same email and password as the pressio panel. You need the “Receive neighbour orders” permission.", email: "Email", pw: "Password", signin: "Sign in",
       noPerm: "Your account can't receive neighbour orders. Ask the owner to give you the permission (Team page).", bad: "Wrong email or password",
       cancelled: "Cancelled by the shop", today: "Today", orders: "orders", afterDisc: "after discount", discGiven: "discounts", dims: "Enter every order in DIMS with the discount shown.",
-      noDisc: "no discount", rejectQ: "Reject this order? The shop will see it was rejected.", notif: "New order from", moved: "Status changed", err: "Something went wrong — try again" }
+      noDisc: "no discount", dayBtn: "Today's report", dayTitle: "Today's report", ordersN: "Orders", gross: "Before discount", discT: "Discount", net: "Net",
+      byShop: "By shop", byItem: "By item", history: "All of today's orders", time: "Time", shop: "Shop", status: "Status", qty: "Qty", amount: "Amount", share: "Share report", copy: "Copy", close: "Close",
+      copied: "Report copied", noToday: "No orders today yet.", useDims: "In DIMS:", onDrinks: "off drinks · code", st_new: "New", st_accepted: "Being made", st_ready: "Ready", st_done: "Handed over", st_cancelled: "Cancelled by shop", st_rejected: "Rejected",
+      batt: "Battery settings", notCounted: "Cancelled and rejected orders aren't counted.", repHead: "Neighbour orders report", rejectQ: "Reject this order? The shop will see it was rejected.", notif: "New order from", moved: "Status changed", err: "Something went wrong — try again" }
   };
   var t = function (k) { return T[lang][k] || k; };
   var $ = function (s) { return document.querySelector(s); };
@@ -133,7 +156,10 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
   var nm = function (o) { return (lang === "ar" ? (o.name_ar || o.name_en) : (o.name_en || o.name_ar)) || ""; };
   function toast(m, bad) { var d = document.createElement("div"); d.className = "toast" + (bad ? " bad" : ""); d.textContent = m; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
 
-  var sb = window.supabase.createClient(C.url, C.key, { auth: { storageKey: "pressio_barista_v1", persistSession: true, autoRefreshToken: true } });
+  var APP = !!window.PressioApp;   // running inside the pressio orders Android app
+  var sb = window.supabase.createClient(C.url, C.key, { auth: APP ? { persistSession: false, autoRefreshToken: false } : { storageKey: "pressio_barista_v1", persistSession: true, autoRefreshToken: true } });
+  // the app renews the sign-in and hands the new one to the page
+  window.__pressioTokens = function (a, r) { sb.auth.setSession({ access_token: a, refresh_token: r }).catch(function () {}); };
   var orders = {}, hlUntil = {}, soundOn = true, silencedUntil = 0, started = false, channel = null, wake = null, me = null;
 
   /* ---------------- sounds (made in the browser, no files) ----------------
@@ -178,6 +204,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       (o.discount_percent ? '<span class="badge">' + o.discount_percent + "% " + t("disc") + "</span>" : "") +
       '<span class="num">#' + o.id + '</span><span class="age' + (late ? " late" : "") + '">' + a + " " + t("min") + "</span></div>" +
       (o.customer ? '<div class="who">' + esc(o.customer) + "</div>" : "") +
+      (o.code ? '<div class="code"><b>' + esc(o.code) + "</b><span>" + (o.discount_percent ? t("useDims") + " " + o.discount_percent + "% " + t("onDrinks") : "") + "</span></div>" : "") +
       '<ul class="lines">' + (o.items || []).map(function (x) { return "<li><b>" + x.qty + "×</b><span>" + esc(nm(x)) + (o.discount_percent && x.discounted === false ? ' <small style="color:var(--muted)">· ' + t("noDisc") + "</small>" : "") + "</span></li>"; }).join("") + "</ul>" +
       (o.note ? '<div class="note">' + esc(o.note) + "</div>" : "") +
       '<div class="money"><span>' + t("sub") + " " + money(o.subtotal) + "</span>" + (Number(o.discount) ? "<span>−" + money(o.discount) + "</span>" : "") + '<span class="pay">' + t("pay") + " " + money(o.total) + "</span></div>" +
@@ -197,7 +224,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
     var sil = $("#sil"); if (sil) sil.onclick = function () { silencedUntil = Date.now() + 60000; stopRing(); setTimeout(ring, 60500); };
     ring(); paintFoot();
   }
-  var todayStats = { n: 0, total: 0, disc: 0 };
+  var todayStats = { n: 0, total: 0, disc: 0 }, todayAll = [];
   function paintFoot() {
     $("#foot").innerHTML = "<span>" + t("today") + ": <b>" + todayStats.n + "</b> " + t("orders") + " · <b>" + money(todayStats.total) + "</b> " + t("afterDisc") + " · " + t("discGiven") + " " + money(todayStats.disc) + "</span><span class=\"sp\"></span><span>" + t("dims") + "</span>";
   }
@@ -206,6 +233,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
     $("#ttl").textContent = t("ttl"); $("#h-new").textContent = t("hnew"); $("#h-accepted").textContent = t("hacc"); $("#h-ready").textContent = t("hrdy");
     $("#snd").textContent = soundOn ? t("sndOn") : t("sndOff"); $("#snd").classList.toggle("on", soundOn);
     $("#test").textContent = t("test"); $("#lang").textContent = t("other"); $("#out").textContent = t("out");
+    $("#day").textContent = t("dayBtn"); $("#batt").textContent = t("batt"); $("#batt").hidden = !APP;
     setDot(dotState);
   }
   var dotState = "conn";
@@ -218,6 +246,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       .then(function (r) {
         if (r.error) throw r.error;
         var fresh = {}, ds = dayStart();
+        todayAll = (r.data || []).filter(function (o) { return o.created_at >= ds; });
         todayStats = { n: 0, total: 0, disc: 0 };
         (r.data || []).forEach(function (o) {
           if (o.created_at >= ds && ["cancelled", "rejected"].indexOf(o.status) < 0) { todayStats.n++; todayStats.total += Number(o.total); todayStats.disc += Number(o.discount); }
@@ -255,6 +284,54 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       .subscribe(function (st) { if (st === "SUBSCRIBED") { setDot("live"); load(false).catch(function () {}); } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { setDot("off"); } });
   }
 
+  /* ---------------- today's report ---------------- */
+  function hm(d) { return new Date(d).toLocaleTimeString(lang === "ar" ? "ar-AE" : "en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }); }
+  function report() {
+    var counted = todayAll.filter(function (o) { return ["cancelled", "rejected"].indexOf(o.status) < 0; });
+    var r = { n: counted.length, gross: 0, disc: 0, net: 0, shops: {}, items: {} };
+    counted.forEach(function (o) {
+      r.gross += Number(o.subtotal); r.disc += Number(o.discount); r.net += Number(o.total);
+      var sh = r.shops[o.shop_name] || (r.shops[o.shop_name] = { n: 0, net: 0, disc: 0 }); sh.n++; sh.net += Number(o.total); sh.disc += Number(o.discount);
+      (o.items || []).forEach(function (x) { var k = nm(x), it = r.items[k] || (r.items[k] = { q: 0, amt: 0 }); it.q += x.qty; it.amt += Number(x.line || x.price * x.qty) - Number(x.disc || 0); });
+    });
+    return r;
+  }
+  function reportText(r) {
+    var day = new Date().toLocaleDateString(lang === "ar" ? "ar-AE" : "en-GB", { timeZone: TZ, dateStyle: "medium" });
+    var L = [t("repHead") + " — pressio — " + day, "", t("ordersN") + ": " + r.n, t("gross") + ": " + money(r.gross), t("discT") + ": " + money(r.disc), t("net") + ": " + money(r.net), "", t("byShop") + ":"];
+    Object.keys(r.shops).forEach(function (k) { var s = r.shops[k]; L.push("- " + k + ": " + s.n + " · " + money(s.net) + " (" + t("discT") + " " + money(s.disc) + ")"); });
+    L.push("", t("byItem") + ":");
+    Object.keys(r.items).sort(function (a, b) { return r.items[b].q - r.items[a].q; }).forEach(function (k) { L.push("- " + k + " × " + r.items[k].q + " · " + money(r.items[k].amt)); });
+    L.push("", t("history") + ":");
+    todayAll.slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (o) { L.push("#" + o.id + " " + hm(o.created_at) + " · " + o.shop_name + " · " + (o.code || "") + " · " + money(o.total) + " · " + t("st_" + o.status)); });
+    return L.join("\n");
+  }
+  function showReport() {
+    var r = report(), p = $("#panel");
+    var rows = function (obj, f) { return Object.keys(obj).map(function (k) { return f(k, obj[k]); }).join(""); };
+    $("#pin").innerHTML = "<h2>" + t("dayTitle") + "</h2><p style=\"margin:0;color:var(--muted);font-size:13px\">" + t("notCounted") + "</p>" +
+      '<div class="stats"><div><b>' + r.n + "</b><span>" + t("ordersN") + "</span></div><div><b>" + money(r.gross) + "</b><span>" + t("gross") + "</span></div><div><b>" + money(r.disc) + "</b><span>" + t("discT") + "</span></div><div><b>" + money(r.net) + "</b><span>" + t("net") + "</span></div></div>" +
+      (r.n ? "<h3>" + t("byShop") + "</h3><table><tr><th>" + t("shop") + "</th><th>" + t("ordersN") + "</th><th>" + t("discT") + "</th><th>" + t("net") + "</th></tr>" +
+        rows(r.shops, function (k, s) { return "<tr><td>" + esc(k) + '</td><td class="n">' + s.n + '</td><td class="n">' + money(s.disc) + '</td><td class="n">' + money(s.net) + "</td></tr>"; }) + "</table>" +
+        "<h3>" + t("byItem") + "</h3><table><tr><th></th><th>" + t("qty") + "</th><th>" + t("amount") + "</th></tr>" +
+        Object.keys(r.items).sort(function (a, b) { return r.items[b].q - r.items[a].q; }).map(function (k) { return "<tr><td>" + esc(k) + '</td><td class="n">' + r.items[k].q + '</td><td class="n">' + money(r.items[k].amt) + "</td></tr>"; }).join("") + "</table>" : "") +
+      "<h3>" + t("history") + "</h3>" + (todayAll.length ? "<table><tr><th>#</th><th>" + t("time") + "</th><th>" + t("shop") + "</th><th>Code</th><th>" + t("amount") + "</th><th>" + t("status") + "</th></tr>" +
+        todayAll.slice().sort(function (a, b) { return b.id - a.id; }).map(function (o) { return '<tr><td class="n">' + o.id + '</td><td class="n">' + hm(o.created_at) + "</td><td>" + esc(o.shop_name) + '</td><td class="n">' + esc(o.code || "") + '</td><td class="n">' + money(o.total) + '</td><td><span class="st ' + o.status + '">' + t("st_" + o.status) + "</span></td></tr>"; }).join("") + "</table>"
+        : '<p style="color:var(--muted)">' + t("noToday") + "</p>") +
+      '<div class="pbtns"><button id="p-share">' + t("share") + '</button><button class="ghost" id="p-copy">' + t("copy") + '</button><button class="ghost" id="p-close">' + t("close") + "</button></div>";
+    p.hidden = false;
+    $("#p-close").onclick = function () { p.hidden = true; };
+    $("#p-copy").onclick = function () { var tx = reportText(r); (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(function () { toast(t("copied")); }).catch(function () { toast(t("err"), true); }); };
+    $("#p-share").onclick = function () {
+      var tx = reportText(r);
+      if (APP) window.PressioApp.share(t("repHead"), tx);
+      else if (navigator.share) navigator.share({ title: t("repHead"), text: tx }).catch(function () {});
+      else $("#p-copy").click();
+    };
+  }
+  $("#day").onclick = function () { load(false).catch(function () {}).then(showReport); };
+  $("#batt").onclick = function () { if (APP) window.PressioApp.openBatterySettings(); };
+
   /* ---------------- actions ---------------- */
   var mine = {};
   document.addEventListener("click", function (e) {
@@ -272,7 +349,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
   $("#snd").onclick = function () { soundOn = !soundOn; if (!soundOn) stopRing(); labels(); ring(); };
   $("#test").onclick = function () { audio(); SOUND.newOrder(); setTimeout(SOUND.status, 1600); setTimeout(SOUND.cancelled, 2300); };
   $("#lang").onclick = function () { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem(LKEY, lang); } catch (x) {} labels(); paint(); if (!started) showOverlay(); };
-  $("#out").onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+  $("#out").onclick = function () { if (APP) window.PressioApp.clearSession(); sb.auth.signOut().then(function () { location.reload(); }); };
 
   function keepAwake() {
     if (!("wakeLock" in navigator)) return;
@@ -287,7 +364,10 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       $("#obox").innerHTML = '<span class="logo" style="background:var(--ink);margin:0 auto;display:block"></span><h1>' + t("login") + "</h1><p>" + t("loginP") + '</p><form id="lf"><input id="em" type="email" autocomplete="username" placeholder="' + t("email") + '" required><input id="pw" type="password" autocomplete="current-password" placeholder="' + t("pw") + '" required><button class="go" type="submit">' + t("signin") + '</button><div class="msg" id="lmsg">' + esc(msg || "") + "</div></form>";
       $("#lf").onsubmit = function (e) {
         e.preventDefault(); $("#lmsg").textContent = "";
-        sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value }).then(function (r) { if (r.error) throw r.error; return boot(); })
+        sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value }).then(function (r) {
+          if (r.error) throw r.error;
+          if (APP && r.data && r.data.session) { var ss = r.data.session; window.PressioApp.setSession(ss.access_token, ss.refresh_token, ss.expires_at || 0); }
+          return boot(); })
           .catch(function (er) { $("#lmsg").textContent = /invalid/i.test(er && er.message) ? t("bad") : ((er && er.message) || t("err")); });
       };
     } else {
@@ -299,13 +379,20 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       };
     }
   }
+  function appSession() {
+    if (!APP) return Promise.resolve();
+    var raw = ""; try { raw = window.PressioApp.getSession(); } catch (e) {}
+    if (!raw) return Promise.resolve();
+    var j = JSON.parse(raw); return sb.auth.setSession(j).catch(function () {});
+  }
   function boot() {
-    return sb.auth.getSession().then(function (r) {
+    return appSession().then(function () { return sb.auth.getSession(); }).then(function (r) {
       var s = r.data && r.data.session; if (!s) { me = null; showOverlay(); return; }
       return sb.from("staff").select("id,full_name,role,active,perms").eq("id", s.user.id).maybeSingle().then(function (q) {
         var st = q.data; var ok = st && st.active && (st.role === "admin" || (st.perms || []).indexOf("orders") >= 0 || (st.perms || []).indexOf("site") >= 0);
-        if (!ok) { me = null; return sb.auth.signOut().then(function () { showOverlay(t("noPerm")); }); }
-        me = st; showOverlay();
+        if (!ok) { me = null; if (APP) window.PressioApp.clearSession(); return sb.auth.signOut().then(function () { showOverlay(t("noPerm")); }); }
+        me = st;
+        if (APP) { started = true; $("#over").hidden = true; ring(); } else showOverlay();
         return load(true).then(subscribe);
       });
     }).catch(function (e) { showOverlay((e && e.message) || t("err")); });

@@ -2004,12 +2004,13 @@ const ORDER_ST = { new: ["جديد", "New", "warn"], accepted: ["قيد التح
 VIEWS.shops = async el => {
   const mgr = can("site");
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const [shops, orders, stats, menuItems, menuCats] = await Promise.all([
+  const [shops, orders, stats, menuItems, menuCats, dset] = await Promise.all([
     api.select("partner_shops", "select=*&order=created_at"),
     api.rpc("shop_stats").catch(() => ({})),
     api.select("items", "select=id,name_ar,name_en,category_id,price,sort&order=sort"),
     api.select("categories", "select=id,name_ar,name_en,sort&order=sort"),
-    api.select("shop_orders", `select=id,shop_id,shop_name,items,subtotal,discount_percent,discount,total,customer,status,created_at,updated_by_name&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=300`)
+    api.select("shop_discount_settings", "select=drink_categories&id=eq.1").catch(() => []),
+    api.select("shop_orders", `select=id,code,shop_id,shop_name,items,subtotal,discount_percent,discount,total,customer,status,created_at,updated_by_name&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=300`)
   ]);
   const again = () => VIEWS.shops(el);
   const dayOf = d => new Date(d).toLocaleDateString("en-CA", { timeZone: C.tz });
@@ -2017,10 +2018,9 @@ VIEWS.shops = async el => {
   const todays = counted.filter(o => dayOf(o.created_at) === today());
   const sum = (l, k) => l.reduce((a, o) => a + Number(o[k] || 0), 0);
   const per = {}; counted.forEach(o => { const p = per[o.shop_id] || (per[o.shop_id] = { n: 0, total: 0, disc: 0 }); p.n++; p.total += Number(o.total); p.disc += Number(o.discount); });
-  const discText = s => !s.discount_percent ? L("بدون خصم", "No discount")
-    : s.discount_mode === "only" ? L(`${s.discount_percent}% على ${(s.discount_items || []).length} صنف بس`, `${s.discount_percent}% on ${(s.discount_items || []).length} chosen items only`)
-    : s.discount_mode === "except" ? L(`${s.discount_percent}% على الكل ما عدا ${(s.discount_items || []).length} صنف`, `${s.discount_percent}% on all except ${(s.discount_items || []).length} items`)
-    : L(`${s.discount_percent}% على كل المنيو`, `${s.discount_percent}% on the whole menu`);
+  const drinkCats = ((dset && dset[0] && dset[0].drink_categories) || []);
+  const catName = id => { const c = menuCats.find(x => x.id === id); return c ? (UI_LANG === "en" ? c.name_en : (c.name_ar || c.name_en)) : id; };
+  const discText = s => !s.discount_percent ? L("بدون خصم", "No discount") : L(`${s.discount_percent}% على المشروبات بس`, `${s.discount_percent}% on drinks only`);
   const hrs = s => s.allowed_from && s.allowed_to ? `${s.allowed_from.slice(0, 5)}–${s.allowed_to.slice(0, 5)}` : L("كل الوقت", "Any time");
   put(el, html`<div data-notr>${head(L("طلبات الجيران", "Neighbour orders"),
       L("المحلات اللي جنبك تطلب من رابط خاص بكل محل، بالخصم اللي تحدده هنا. الباريستا يستلم الطلب على شاشة الطلبات بتنبيه صوتي، ويغيّر حالته والمحل يشوفها.",
@@ -2054,10 +2054,15 @@ VIEWS.shops = async el => {
           </div></td></tr>`; })}
       </tbody></table></div>` : html`<p class="empty">${L("ما فيه محلات بعد — اضغط «محل جديد».", "No shops yet — press “New shop”.")}</p>`}
     </div>
+    <div class="card"><h2>${L("المشروبات اللي يشملها الخصم", "Drinks that get the discount")}</h2>
+      <p class="hint">${L("كل محل يختار له خصم 10% أو 20% أو 30% على المشروبات بس، والباقي بالسعر الكامل. هذي أقسام المنيو المحسوبة مشروبات:", "Each shop gets 10%, 20% or 30% off drinks only, and everything else is full price. These menu sections count as drinks:")}</p>
+      <div class="row" style="flex-wrap:wrap;gap:6px 16px" id="s-drinks">${menuCats.map(c => html`<label class="check"><input type="checkbox" value="${c.id}" ${drinkCats.includes(c.id) ? "checked" : ""} ${mgr ? "" : "disabled"}> ${catName(c.id)}</label>`)}</div>
+      ${mgr ? html`<div class="row" style="margin-top:10px"><button class="btn sm primary" id="s-drinks-save">${L("حفظ الأقسام", "Save sections")}</button></div>` : ""}
+    </div>
     <div class="card"><h2>${L("الطلبات — آخر ٧ أيام", "Orders — last 7 days")}</h2>
       ${orders.length ? html`<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${L("الوقت", "Time")}</th><th>${L("المحل", "Shop")}</th><th>${L("الأصناف", "Items")}</th><th>${L("المجموع", "Subtotal")}</th><th>${L("الخصم", "Discount")}</th><th>${L("المطلوب", "To charge")}</th><th>${L("الحالة", "Status")}</th></tr></thead><tbody>
         ${orders.map(o => { const st = ORDER_ST[o.status] || [o.status, o.status, ""]; return html`<tr>
-          <td class="num">${o.id}</td><td>${fmtDate(o.created_at)}</td>
+          <td class="num">${o.id}${o.code ? html`<div class="pill">${o.code}</div>` : ""}</td><td>${fmtDate(o.created_at)}</td>
           <td>${o.shop_name}${o.customer ? html`<div class="hint" style="margin:0">${o.customer}</div>` : ""}</td>
           <td>${(o.items || []).map(x => `${x.qty}× ${UI_LANG === "en" ? x.name_en : (x.name_ar || x.name_en)}`).join("، ")}</td>
           <td class="num">${fmtMoney(o.subtotal)}</td><td class="num">${o.discount_percent}% · ${fmtMoney(o.discount)}</td><td class="num"><b>${fmtMoney(o.total)}</b></td>
@@ -2079,18 +2084,9 @@ VIEWS.shops = async el => {
       </div>
       <div class="grid g2">
         <div class="f"><label>${L("رقم جوال المحل", "Shop phone number")}</label><input type="tel" name="phone" dir="ltr" maxlength="20" inputmode="tel" placeholder="05X XXX XXXX" value="${s.phone || ""}"></div>
-        <div class="f"><label>${L("نسبة الخصم %", "Discount %")}</label><input type="number" name="discount_percent" class="num" min="0" max="90" inputmode="numeric" value="${s.discount_percent ?? 10}"></div>
+        <div class="f"><label>${L("الخصم", "Discount")}</label><select name="discount_percent">
+          ${[0, 10, 20, 30].map(v => html`<option value="${v}" ${Number(s.discount_percent ?? 10) === v ? "selected" : ""}>${v ? L(`${v}% على المشروبات`, `${v}% on drinks`) : L("بدون خصم", "No discount")}</option>`)}</select></div>
       </div>
-      <div class="f"><label>${L("الخصم يشمل", "The discount covers")}</label><select name="discount_mode">
-        <option value="all" ${(s.discount_mode || "all") === "all" ? "selected" : ""}>${L("كل المنيو", "The whole menu")}</option>
-        <option value="only" ${s.discount_mode === "only" ? "selected" : ""}>${L("أصناف أختارها بس", "Only items I choose")}</option>
-        <option value="except" ${s.discount_mode === "except" ? "selected" : ""}>${L("كل المنيو ما عدا أصناف أختارها", "Everything except items I choose")}</option></select></div>
-      <div class="f" data-pickbox><label data-picklbl></label>
-        <div class="row"><input type="search" data-pickq placeholder="${L("ابحث عن صنف…", "Search items…")}" style="flex:1"><span class="pill" data-pickn></span></div>
-        <div data-picklist style="max-height:260px;overflow:auto;border:1px solid var(--line-soft);border-radius:12px;padding:6px 10px;margin-top:6px">
-          ${menuCats.map(c => { const list = menuItems.filter(i => i.category_id === c.id); return list.length ? html`<div data-pcat><p class="hint" style="margin:8px 0 2px;font-weight:600">${UI_LANG === "en" ? c.name_en : (c.name_ar || c.name_en)}</p>
-            ${list.map(i => html`<label class="check" data-pitem="${(i.name_en + " " + (i.name_ar || "")).toLowerCase()}" style="margin:2px 0"><input type="checkbox" name="pick" value="${i.id}" ${(s.discount_items || []).includes(i.id) ? "checked" : ""}> ${UI_LANG === "en" ? i.name_en : (i.name_ar || i.name_en)} <span class="hint num">${fmtMoney(i.price)}</span></label>`)}</div>` : ""; })}
-        </div></div>
       <div class="grid g3">
         <div class="f"><label>${L("الطلب من الساعة — اختياري", "Ordering from — optional")}</label><input type="time" name="allowed_from" value="${(s.allowed_from || "").slice(0, 5)}"></div>
         <div class="f"><label>${L("إلى الساعة — اختياري", "Until — optional")}</label><input type="time" name="allowed_to" value="${(s.allowed_to || "").slice(0, 5)}"></div>
@@ -2103,31 +2099,22 @@ VIEWS.shops = async el => {
     </div>`;
   const read = f => {
     const n = v => v === "" ? null : Number(v);
-    const phone = f.phone.value.trim(), mode = f.discount_mode.value, picks = $$("input[name=pick]:checked", f).map(x => x.value);
+    const phone = f.phone.value.trim();
     if (phone && !/^[0-9+() -]{6,20}$/.test(phone)) throw new Error(L("رقم الجوال غير صحيح", "The phone number doesn't look right"));
-    if (mode !== "all" && !picks.length) throw new Error(L("اختر صنف واحد على الأقل، أو خل الخصم على كل المنيو", "Choose at least one item, or set the discount to the whole menu"));
     const row = { name_en: f.name_en.value.trim(), name_ar: f.name_ar.value.trim() || null, discount_percent: n(f.discount_percent.value) ?? 0,
-      phone: phone || null, discount_mode: mode, discount_items: mode === "all" ? [] : picks,
+      phone: phone || null, discount_mode: "drinks", discount_items: [],
       allowed_from: f.allowed_from.value || null, allowed_to: f.allowed_to.value || null, daily_limit: n(f.daily_limit.value), note: f.note.value.trim() || null, active: f.active.checked };
     if (!row.name_en) throw new Error(L("اكتب اسم المحل بالإنجليزي", "Enter the shop name in English"));
-    if (!(row.discount_percent >= 0 && row.discount_percent <= 90)) throw new Error(L("الخصم بين 0 و 90", "Discount must be 0 to 90"));
+    if (![0, 10, 20, 30].includes(row.discount_percent)) throw new Error(L("اختر 10 أو 20 أو 30%", "Choose 10, 20 or 30%"));
     if (!!row.allowed_from !== !!row.allowed_to) throw new Error(L("اكتب وقت البداية والنهاية مع بعض أو خلهم فاضيين", "Fill in both times or leave both empty"));
     return row;
   };
-  const wire = d => {
-    const f = $("form", d), box = $("[data-pickbox]", f);
-    const sync = () => {
-      const m = f.discount_mode.value; box.hidden = m === "all";
-      $("[data-picklbl]", f).textContent = m === "only" ? L("اختر الأصناف اللي عليها الخصم", "Choose the items that get the discount") : L("اختر الأصناف اللي ما يشملها الخصم", "Choose the items the discount doesn't cover");
-      const n = $$("input[name=pick]:checked", f).length;
-      $("[data-pickn]", f).textContent = L(`${n} مختار`, `${n} chosen`);
-    };
-    f.discount_mode.onchange = sync; f.addEventListener("change", e => { if (e.target.name === "pick") sync(); });
-    $("[data-pickq]", f).oninput = e => { const q = e.target.value.trim().toLowerCase();
-      $$("[data-pitem]", f).forEach(l => { l.hidden = !!q && !l.dataset.pitem.includes(q); });
-      $$("[data-pcat]", f).forEach(c => { c.hidden = !$$("[data-pitem]", c).some(l => !l.hidden); }); };
-    sync(); return d;
-  };
+  const wire = d => d;
+  if (mgr) $("#s-drinks-save").onclick = e => busy(e.currentTarget, async () => {
+    const cats = $$("#s-drinks input:checked").map(x => x.value);
+    await api.update("shop_discount_settings", "id=eq.1", { drink_categories: cats });
+    toast(L("انحفظت أقسام المشروبات", "Drink sections saved"), "ok"); again();
+  });
   if (mgr) $("#s-new").onclick = () => wire(modal(L("محل جديد", "New shop"), form({}), { wide: true, submit: L("إضافة", "Add"), onSubmit: async f => {
     const s = await api.insert("partner_shops", read(f)); toast(L("انضاف المحل — انسخ الرابط وأرسله له", "Shop added — copy its link and send it to them"), "ok"); again(); return !!s; } }));
   el.onclick = async e => {

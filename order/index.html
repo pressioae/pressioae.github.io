@@ -107,13 +107,13 @@ input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1
       cancel: "Close", sent: "Order sent. Pressio has it now.", mine: "Today's orders", back: "Menu", none: "No orders yet today.", s_new: "Sent", s_accepted: "Being made", s_ready: "Ready", s_done: "Picked up",
       s_cancelled: "Cancelled", s_rejected: "Pressio couldn't take it", cancelOrd: "Cancel order", limit: "Today's limit", empty: "The menu is empty right now.", net: "No connection. Please try again.",
       nowReady: "Your order is ready", nowAcc: "Pressio accepted your order", payNote: "Pay when you collect. The discount is already taken off.", order: "Order",
-      onMarked: "on the marked items", exceptSome: "on most items", noDisc: "no discount" },
+      onMarked: "on the marked items", onDrinks: "on all drinks", code: "Code", exceptSome: "on most items", noDisc: "no discount" },
     ar: { other: "English", closed: "رابط الطلب هذا غير مفعّل. تواصل مع بريسيو.", notnow: "الطلبات مقفلة الحين.", hours: "أوقات الطلب", off: "خصم لكم", review: "مراجعة الطلب", items: "أصناف",
       yours: "طلبك", sub: "المجموع", disc: "خصم الجيران", total: "المبلغ عند بريسيو", who: "الطلب لمين؟ (اختياري)", note: "ملاحظة للباريستا (اختياري)", send: "أرسل لبريسيو",
       cancel: "إغلاق", sent: "انرسل الطلب، وصار عند بريسيو.", mine: "طلبات اليوم", back: "المنيو", none: "ما فيه طلبات اليوم.", s_new: "انرسل", s_accepted: "قيد التحضير", s_ready: "جاهز", s_done: "تم الاستلام",
       s_cancelled: "ملغي", s_rejected: "بريسيو ما قدر يستقبله", cancelOrd: "إلغاء الطلب", limit: "حد اليوم", empty: "المنيو فاضي الحين.", net: "ما فيه اتصال. حاول مرة ثانية.",
       nowReady: "طلبك جاهز", nowAcc: "بريسيو استقبل طلبك", payNote: "الدفع عند الاستلام، والخصم محسوب.", order: "طلب",
-      onMarked: "على الأصناف المعلّمة", exceptSome: "على أغلب الأصناف", noDisc: "بدون خصم" }
+      onMarked: "على الأصناف المعلّمة", onDrinks: "على كل المشروبات", code: "الكود", exceptSome: "على أغلب الأصناف", noDisc: "بدون خصم" }
   };
   var t = function (k) { return T[lang][k] || k; };
   var $ = function (s) { return document.querySelector(s); };
@@ -169,7 +169,7 @@ input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1
   function covered(id) {
     if (!shop || !shop.percent) return false;
     var list = shop.items || [];
-    return shop.mode === "only" ? list.indexOf(id) >= 0 : shop.mode === "except" ? list.indexOf(id) < 0 : true;
+    return (shop.mode === "only" || shop.mode === "drinks") ? list.indexOf(id) >= 0 : shop.mode === "except" ? list.indexOf(id) < 0 : true;
   }
   function lineDisc(it, q) { return covered(it.id) ? Math.round(Number(it.price) * q * shop.percent) / 100 : 0; }
   function count() { return Object.keys(cart).reduce(function (a, k) { return a + cart[k]; }, 0); }
@@ -179,7 +179,7 @@ input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1
   }
   function paintWho() {
     var w = $("#who"); w.hidden = false;
-    w.innerHTML = "<b>" + esc(nm(shop)) + "</b>" + (shop.percent ? ' <span class="off">' + shop.percent + "% " + esc(t("off")) + "</span>" + (shop.mode === "only" ? ' <span class="hint">' + esc(t("onMarked")) + "</span>" : shop.mode === "except" ? ' <span class="hint">' + esc(t("exceptSome")) + "</span>" : "") : "") +
+    w.innerHTML = "<b>" + esc(nm(shop)) + "</b>" + (shop.percent ? ' <span class="off">' + shop.percent + "% " + esc(t("off")) + "</span>" + (shop.mode === "drinks" ? ' <span class="hint">' + esc(t("onDrinks")) + "</span>" : shop.mode === "only" ? ' <span class="hint">' + esc(t("onMarked")) + "</span>" : shop.mode === "except" ? ' <span class="hint">' + esc(t("exceptSome")) + "</span>" : "") : "") +
       (shop.from && shop.to ? ' <span class="hint">' + esc(t("hours")) + " " + shop.from + "–" + shop.to + "</span>" : "") +
       (shop.daily_limit ? ' <span class="hint">· ' + esc(t("limit")) + " " + shop.today + "/" + shop.daily_limit + "</span>" : "");
     var mb = $("#mine-btn"); mb.hidden = false; mb.textContent = view === "menu" ? t("mine") + (orders.length ? " (" + orders.length + ")" : "") : t("back");
@@ -215,7 +215,7 @@ input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1
     $("#main").innerHTML = "<h2>" + esc(t("mine")) + "</h2>" + orders.map(function (o) {
       var i = stepIdx(o.status), time = new Date(o.created_at).toLocaleTimeString(lang === "ar" ? "ar-AE" : "en-GB", { timeZone: C.tz, hour: "2-digit", minute: "2-digit" });
       var bad = o.status === "cancelled" || o.status === "rejected";
-      return '<div class="card ord" id="o-' + o.id + '"><div class="h"><b>' + esc(t("order")) + " #" + o.id + " · " + time + '</b><span class="st ' + o.status + '">' + esc(t("s_" + o.status)) + "</span></div>" +
+      return '<div class="card ord" id="o-' + o.id + '"><div class="h"><b>' + esc(t("order")) + " #" + o.id + " · " + time + (o.code ? " · " + esc(t("code")) + " " + esc(o.code) : "") + '</b><span class="st ' + o.status + '">' + esc(t("s_" + o.status)) + "</span></div>" +
         '<div class="it">' + o.items.map(function (x) { return x.qty + "× " + esc(nm(x)); }).join(" · ") + (o.customer ? " — " + esc(o.customer) : "") + "</div>" +
         '<div class="it"><b>' + money(o.total) + "</b>" + (Number(o.discount) ? " (−" + money(o.discount) + ")" : "") + "</div>" +
         (bad ? "" : '<div class="steps">' + [0, 1, 2, 3].map(function (k) { return "<i" + (k <= i ? ' class="on"' : "") + "></i>"; }).join("") + '</div><div class="stl"><span>' + esc(t("s_new")) + "</span><span>" + esc(t("s_accepted")) + "</span><span>" + esc(t("s_ready")) + "</span><span>" + esc(t("s_done")) + "</span></div>") +
