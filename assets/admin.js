@@ -2004,8 +2004,11 @@ const ORDER_ST = { new: ["جديد", "New", "warn"], accepted: ["قيد التح
 VIEWS.shops = async el => {
   const mgr = can("site");
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const [shops, orders] = await Promise.all([
+  const [shops, orders, stats, menuItems, menuCats] = await Promise.all([
     api.select("partner_shops", "select=*&order=created_at"),
+    api.rpc("shop_stats").catch(() => ({})),
+    api.select("items", "select=id,name_ar,name_en,category_id,price,sort&order=sort"),
+    api.select("categories", "select=id,name_ar,name_en,sort&order=sort"),
     api.select("shop_orders", `select=id,shop_id,shop_name,items,subtotal,discount_percent,discount,total,customer,status,created_at,updated_by_name&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=300`)
   ]);
   const again = () => VIEWS.shops(el);
@@ -2014,6 +2017,10 @@ VIEWS.shops = async el => {
   const todays = counted.filter(o => dayOf(o.created_at) === today());
   const sum = (l, k) => l.reduce((a, o) => a + Number(o[k] || 0), 0);
   const per = {}; counted.forEach(o => { const p = per[o.shop_id] || (per[o.shop_id] = { n: 0, total: 0, disc: 0 }); p.n++; p.total += Number(o.total); p.disc += Number(o.discount); });
+  const discText = s => !s.discount_percent ? L("بدون خصم", "No discount")
+    : s.discount_mode === "only" ? L(`${s.discount_percent}% على ${(s.discount_items || []).length} صنف بس`, `${s.discount_percent}% on ${(s.discount_items || []).length} chosen items only`)
+    : s.discount_mode === "except" ? L(`${s.discount_percent}% على الكل ما عدا ${(s.discount_items || []).length} صنف`, `${s.discount_percent}% on all except ${(s.discount_items || []).length} items`)
+    : L(`${s.discount_percent}% على كل المنيو`, `${s.discount_percent}% on the whole menu`);
   const hrs = s => s.allowed_from && s.allowed_to ? `${s.allowed_from.slice(0, 5)}–${s.allowed_to.slice(0, 5)}` : L("كل الوقت", "Any time");
   put(el, html`<div data-notr>${head(L("طلبات الجيران", "Neighbour orders"),
       L("المحلات اللي جنبك تطلب من رابط خاص بكل محل، بالخصم اللي تحدده هنا. الباريستا يستلم الطلب على شاشة الطلبات بتنبيه صوتي، ويغيّر حالته والمحل يشوفها.",
@@ -2028,13 +2035,15 @@ VIEWS.shops = async el => {
     <div class="card" style="margin-top:16px"><h2>${L("المحلات", "Shops")}</h2>
       <p class="hint">${L("كل محل له رابط سري خاص فيه — أرسله للمحل بس. إذا انتشر الرابط اضغط «رابط جديد» والقديم يوقف فوراً. المحل الموقوف ما يقدر يطلب.",
         "Each shop has its own secret link — send it only to that shop. If the link gets out, press “New link” and the old one stops at once. A paused shop can't order.")}</p>
-      ${shops.length ? html`<div class="tbl-wrap"><table><thead><tr><th>${L("المحل", "Shop")}</th><th>${L("الخصم", "Discount")}</th><th>${L("أوقات الطلب", "Order hours")}</th><th>${L("حد يومي", "Daily limit")}</th><th>${L("آخر ٧ أيام", "Last 7 days")}</th><th>${L("فعّال", "Active")}</th><th></th></tr></thead><tbody>
-        ${shops.map(s => { const p = per[s.id] || { n: 0, total: 0, disc: 0 }; return html`<tr data-s="${s.id}">
+      ${shops.length ? html`<div class="tbl-wrap"><table><thead><tr><th>${L("المحل", "Shop")}</th><th>${L("الجوال", "Phone")}</th><th>${L("الخصم", "Discount")}</th><th>${L("أوقات الطلب", "Order hours")}</th><th>${L("حد يومي", "Daily limit")}</th><th>${L("عدد الطلبات", "Orders placed")}</th><th>${L("فعّال", "Active")}</th><th></th></tr></thead><tbody>
+        ${shops.map(s => { const st = stats[s.id] || { today: 0, month: 0, all: 0, month_total: 0, month_disc: 0 }; return html`<tr data-s="${s.id}">
           <td><b>${shopName(s)}</b>${s.note ? html`<div class="hint" style="margin:2px 0 0">${s.note}</div>` : ""}</td>
-          <td><span class="pill ink">${s.discount_percent}%</span></td>
+          <td>${s.phone ? html`<a class="ltr" href="tel:${s.phone.replace(/[^0-9+]/g, "")}">${s.phone}</a>` : "—"}</td>
+          <td><span class="pill ink">${s.discount_percent}%</span><div class="hint" style="margin:2px 0 0">${discText(s)}</div></td>
           <td>${hrs(s)}</td>
           <td class="num">${s.daily_limit || "—"}</td>
-          <td><span class="num">${p.n}</span> ${L("طلب", "orders")} · <span class="num">${fmtMoney(p.total)}</span><div class="hint" style="margin:0">${L("خصم", "discount")} ${fmtMoney(p.disc)}</div></td>
+          <td>${L("اليوم", "Today")} <b class="num">${st.today}</b> · ${L("هالشهر", "This month")} <b class="num">${st.month}</b> · ${L("الكل", "All time")} <b class="num">${st.all}</b>
+            <div class="hint" style="margin:0">${L("هالشهر", "This month")} ${fmtMoney(st.month_total)} · ${L("خصم", "discount")} ${fmtMoney(st.month_disc)}</div></td>
           <td>${mgr ? html`<label class="switch"><input type="checkbox" data-act ${s.active ? "checked" : ""}></label>` : html`<span class="pill ${s.active ? "ok" : "warn"}">${s.active ? L("فعّال", "Active") : L("موقوف", "Paused")}</span>`}</td>
           <td><div class="row">
             <button class="btn sm" data-sa="copy">${ico("link")} ${L("نسخ الرابط", "Copy link")}</button>
@@ -2068,8 +2077,21 @@ VIEWS.shops = async el => {
         <div class="f"><label>${L("اسم المحل (إنجليزي) *", "Shop name (English) *")}</label><input type="text" name="name_en" dir="ltr" maxlength="80" required value="${s.name_en || ""}"></div>
         <div class="f"><label>${L("اسم المحل (عربي)", "Shop name (Arabic)")}</label><input type="text" name="name_ar" dir="rtl" maxlength="80" value="${s.name_ar || ""}"></div>
       </div>
-      <div class="grid g3">
+      <div class="grid g2">
+        <div class="f"><label>${L("رقم جوال المحل", "Shop phone number")}</label><input type="tel" name="phone" dir="ltr" maxlength="20" inputmode="tel" placeholder="05X XXX XXXX" value="${s.phone || ""}"></div>
         <div class="f"><label>${L("نسبة الخصم %", "Discount %")}</label><input type="number" name="discount_percent" class="num" min="0" max="90" inputmode="numeric" value="${s.discount_percent ?? 10}"></div>
+      </div>
+      <div class="f"><label>${L("الخصم يشمل", "The discount covers")}</label><select name="discount_mode">
+        <option value="all" ${(s.discount_mode || "all") === "all" ? "selected" : ""}>${L("كل المنيو", "The whole menu")}</option>
+        <option value="only" ${s.discount_mode === "only" ? "selected" : ""}>${L("أصناف أختارها بس", "Only items I choose")}</option>
+        <option value="except" ${s.discount_mode === "except" ? "selected" : ""}>${L("كل المنيو ما عدا أصناف أختارها", "Everything except items I choose")}</option></select></div>
+      <div class="f" data-pickbox><label data-picklbl></label>
+        <div class="row"><input type="search" data-pickq placeholder="${L("ابحث عن صنف…", "Search items…")}" style="flex:1"><span class="pill" data-pickn></span></div>
+        <div data-picklist style="max-height:260px;overflow:auto;border:1px solid var(--line-soft);border-radius:12px;padding:6px 10px;margin-top:6px">
+          ${menuCats.map(c => { const list = menuItems.filter(i => i.category_id === c.id); return list.length ? html`<div data-pcat><p class="hint" style="margin:8px 0 2px;font-weight:600">${UI_LANG === "en" ? c.name_en : (c.name_ar || c.name_en)}</p>
+            ${list.map(i => html`<label class="check" data-pitem="${(i.name_en + " " + (i.name_ar || "")).toLowerCase()}" style="margin:2px 0"><input type="checkbox" name="pick" value="${i.id}" ${(s.discount_items || []).includes(i.id) ? "checked" : ""}> ${UI_LANG === "en" ? i.name_en : (i.name_ar || i.name_en)} <span class="hint num">${fmtMoney(i.price)}</span></label>`)}</div>` : ""; })}
+        </div></div>
+      <div class="grid g3">
         <div class="f"><label>${L("الطلب من الساعة — اختياري", "Ordering from — optional")}</label><input type="time" name="allowed_from" value="${(s.allowed_from || "").slice(0, 5)}"></div>
         <div class="f"><label>${L("إلى الساعة — اختياري", "Until — optional")}</label><input type="time" name="allowed_to" value="${(s.allowed_to || "").slice(0, 5)}"></div>
       </div>
@@ -2081,28 +2103,46 @@ VIEWS.shops = async el => {
     </div>`;
   const read = f => {
     const n = v => v === "" ? null : Number(v);
+    const phone = f.phone.value.trim(), mode = f.discount_mode.value, picks = $$("input[name=pick]:checked", f).map(x => x.value);
+    if (phone && !/^[0-9+() -]{6,20}$/.test(phone)) throw new Error(L("رقم الجوال غير صحيح", "The phone number doesn't look right"));
+    if (mode !== "all" && !picks.length) throw new Error(L("اختر صنف واحد على الأقل، أو خل الخصم على كل المنيو", "Choose at least one item, or set the discount to the whole menu"));
     const row = { name_en: f.name_en.value.trim(), name_ar: f.name_ar.value.trim() || null, discount_percent: n(f.discount_percent.value) ?? 0,
+      phone: phone || null, discount_mode: mode, discount_items: mode === "all" ? [] : picks,
       allowed_from: f.allowed_from.value || null, allowed_to: f.allowed_to.value || null, daily_limit: n(f.daily_limit.value), note: f.note.value.trim() || null, active: f.active.checked };
     if (!row.name_en) throw new Error(L("اكتب اسم المحل بالإنجليزي", "Enter the shop name in English"));
     if (!(row.discount_percent >= 0 && row.discount_percent <= 90)) throw new Error(L("الخصم بين 0 و 90", "Discount must be 0 to 90"));
     if (!!row.allowed_from !== !!row.allowed_to) throw new Error(L("اكتب وقت البداية والنهاية مع بعض أو خلهم فاضيين", "Fill in both times or leave both empty"));
     return row;
   };
-  if (mgr) $("#s-new").onclick = () => modal(L("محل جديد", "New shop"), form({}), { wide: true, submit: L("إضافة", "Add"), onSubmit: async f => {
-    const s = await api.insert("partner_shops", read(f)); toast(L("انضاف المحل — انسخ الرابط وأرسله له", "Shop added — copy its link and send it to them"), "ok"); again(); return !!s; } });
+  const wire = d => {
+    const f = $("form", d), box = $("[data-pickbox]", f);
+    const sync = () => {
+      const m = f.discount_mode.value; box.hidden = m === "all";
+      $("[data-picklbl]", f).textContent = m === "only" ? L("اختر الأصناف اللي عليها الخصم", "Choose the items that get the discount") : L("اختر الأصناف اللي ما يشملها الخصم", "Choose the items the discount doesn't cover");
+      const n = $$("input[name=pick]:checked", f).length;
+      $("[data-pickn]", f).textContent = L(`${n} مختار`, `${n} chosen`);
+    };
+    f.discount_mode.onchange = sync; f.addEventListener("change", e => { if (e.target.name === "pick") sync(); });
+    $("[data-pickq]", f).oninput = e => { const q = e.target.value.trim().toLowerCase();
+      $$("[data-pitem]", f).forEach(l => { l.hidden = !!q && !l.dataset.pitem.includes(q); });
+      $$("[data-pcat]", f).forEach(c => { c.hidden = !$$("[data-pitem]", c).some(l => !l.hidden); }); };
+    sync(); return d;
+  };
+  if (mgr) $("#s-new").onclick = () => wire(modal(L("محل جديد", "New shop"), form({}), { wide: true, submit: L("إضافة", "Add"), onSubmit: async f => {
+    const s = await api.insert("partner_shops", read(f)); toast(L("انضاف المحل — انسخ الرابط وأرسله له", "Shop added — copy its link and send it to them"), "ok"); again(); return !!s; } }));
   el.onclick = async e => {
     const b = e.target.closest("[data-sa]"); if (!b) return;
     const s = shops.find(x => x.id === b.closest("[data-s]").dataset.s); if (!s) return;
     const a = b.dataset.sa;
     if (a === "copy") return copyText(shopLink(s), L("انتسخ رابط المحل", "Shop link copied"));
-    if (a === "edit") return modal(L("تعديل المحل", "Edit shop"), form(s), { wide: true, onSubmit: async f => { await api.update("partner_shops", `id=eq.${s.id}`, read(f)); toast(L("انحفظ", "Saved"), "ok"); again(); return true; } });
+    if (a === "edit") return wire(modal(L("تعديل المحل", "Edit shop"), form(s), { wide: true, onSubmit: async f => { await api.update("partner_shops", `id=eq.${s.id}`, read(f)); toast(L("انحفظ", "Saved"), "ok"); again(); return true; } }));
     if (a === "reset") {
       if (!await confirmBox(L("رابط جديد", "New link"), L("الرابط القديم يوقف فوراً، ولازم ترسل الرابط الجديد للمحل. تكمل؟", "The old link stops working at once, and you'll need to send the new link to the shop. Continue?"), { danger: false, yes: L("رابط جديد", "New link") })) return;
       await busy(b, async () => { await api.rpc("shop_reset_link", { p_id: s.id }); toast(L("صار للمحل رابط جديد — انسخه وأرسله", "The shop has a new link — copy and send it"), "ok"); again(); });
       return;
     }
     if (a === "del") {
-      if ((per[s.id] || {}).n || orders.some(o => o.shop_id === s.id)) return toast(L("المحل عنده طلبات — أوقفه بدل الحذف عشان يبقى السجل", "This shop has orders — pause it instead so the record stays"), "bad");
+      if ((stats[s.id] || {}).all || orders.some(o => o.shop_id === s.id)) return toast(L("المحل عنده طلبات — أوقفه بدل الحذف عشان يبقى السجل", "This shop has orders — pause it instead so the record stays"), "bad");
       if (!await confirmBox(L("حذف المحل", "Delete shop"), L("يختفي المحل ورابطه يوقف. تكمل؟", "The shop is removed and its link stops. Continue?"))) return;
       await busy(b, async () => { await api.remove("partner_shops", `id=eq.${s.id}`); toast(L("انحذف", "Deleted"), "ok"); again(); });
     }

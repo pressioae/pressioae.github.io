@@ -3,3 +3,6 @@
 -- Functions: shop_open, shop_place_order, shop_my_orders, shop_cancel_order (public, need the shop's secret code),
 -- order_set_status (staff with the "orders" or "site" permission), shop_reset_link (staff with "site").
 -- See the migration history in Supabase for the full SQL.
+
+-- 2026-12-22: migration neighbour_shops_setup (applied live): partner_shops.phone, discount_mode (all/only/except), discount_items;
+-- per-line discount in shop_place_order; shop_open returns mode/items; shop_stats() for order counts per shop.

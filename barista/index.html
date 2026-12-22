@@ -116,7 +116,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       login: "دخول الباريستا", loginP: "نفس إيميل وكلمة سر لوحة pressio. لازم يكون عندك صلاحية «استقبال طلبات الجيران».", email: "الإيميل", pw: "كلمة السر", signin: "دخول",
       noPerm: "حسابك ما عنده صلاحية استقبال طلبات الجيران. اطلبها من المالك (صفحة الفريق).", bad: "الإيميل أو كلمة السر غلط",
       cancelled: "ألغاه المحل", today: "اليوم", orders: "طلب", afterDisc: "بعد الخصم", discGiven: "خصومات", dims: "سجّل كل طلب في DIMS مع الخصم المكتوب.",
-      rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
+      noDisc: "بدون خصم", rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
     en: { ttl: "Neighbour orders", live: "Live", conn: "Connecting…", off: "Offline", sndOn: "Sound on", sndOff: "Sound off", test: "Test sound", other: "عربي", out: "Sign out",
       hnew: "New orders", hacc: "Being made", hrdy: "Ready for pickup", none: "None", newOrder: "New order", from: "from", items: "items", accept: "Accept order", accept1: "Accept",
       silence: "Silence 1 min", reject: "Reject", ready: "Ready", done: "Handed over", back: "Back", pay: "To charge", sub: "Subtotal", disc: "Discount", min: "min",
@@ -124,7 +124,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       login: "Barista sign in", loginP: "Same email and password as the pressio panel. You need the “Receive neighbour orders” permission.", email: "Email", pw: "Password", signin: "Sign in",
       noPerm: "Your account can't receive neighbour orders. Ask the owner to give you the permission (Team page).", bad: "Wrong email or password",
       cancelled: "Cancelled by the shop", today: "Today", orders: "orders", afterDisc: "after discount", discGiven: "discounts", dims: "Enter every order in DIMS with the discount shown.",
-      rejectQ: "Reject this order? The shop will see it was rejected.", notif: "New order from", moved: "Status changed", err: "Something went wrong — try again" }
+      noDisc: "no discount", rejectQ: "Reject this order? The shop will see it was rejected.", notif: "New order from", moved: "Status changed", err: "Something went wrong — try again" }
   };
   var t = function (k) { return T[lang][k] || k; };
   var $ = function (s) { return document.querySelector(s); };
@@ -178,7 +178,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       (o.discount_percent ? '<span class="badge">' + o.discount_percent + "% " + t("disc") + "</span>" : "") +
       '<span class="num">#' + o.id + '</span><span class="age' + (late ? " late" : "") + '">' + a + " " + t("min") + "</span></div>" +
       (o.customer ? '<div class="who">' + esc(o.customer) + "</div>" : "") +
-      '<ul class="lines">' + (o.items || []).map(function (x) { return "<li><b>" + x.qty + "×</b><span>" + esc(nm(x)) + "</span></li>"; }).join("") + "</ul>" +
+      '<ul class="lines">' + (o.items || []).map(function (x) { return "<li><b>" + x.qty + "×</b><span>" + esc(nm(x)) + (o.discount_percent && x.discounted === false ? ' <small style="color:var(--muted)">· ' + t("noDisc") + "</small>" : "") + "</span></li>"; }).join("") + "</ul>" +
       (o.note ? '<div class="note">' + esc(o.note) + "</div>" : "") +
       '<div class="money"><span>' + t("sub") + " " + money(o.subtotal) + "</span>" + (Number(o.discount) ? "<span>−" + money(o.discount) + "</span>" : "") + '<span class="pay">' + t("pay") + " " + money(o.total) + "</span></div>" +
       '<div class="acts">' + acts + "</div></div>";
