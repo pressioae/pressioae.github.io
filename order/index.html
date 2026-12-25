@@ -39,6 +39,8 @@ h2{font-size:15px;color:var(--muted);font-weight:500;margin:22px 0 8px;letter-sp
 .item .t{flex:1;min-width:0}
 .item .n{font-weight:500;line-height:1.3}
 .item .p{font-size:14px;color:var(--ink-2);direction:ltr;display:inline-block}
+.item .p.now{color:var(--ink);font-weight:600}
+.item .p.was{color:var(--muted);font-size:13px;margin-inline-start:6px}
 .tag{display:inline-block;margin-inline-start:6px;background:var(--clay);color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:500;direction:ltr}
 .qty{display:flex;align-items:center;gap:6px;flex:none}
 .qb{width:38px;height:38px;border-radius:50%;border:1px solid var(--ink);background:transparent;font-size:20px;line-height:1;display:grid;place-items:center}
@@ -195,7 +197,9 @@ input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1
       return '<h2 id="c-' + esc(c.id) + '">' + esc(nm(c)) + "</h2>" + list.map(function (i) {
         var q = cart[i.id] || 0, img = picUrl(i.images && i.images[0]);
         return '<div class="item">' + (img ? '<img loading="lazy" alt="" src="' + esc(img) + '">' : "") +
-          '<div class="t"><div class="n">' + esc(nm(i)) + '</div><span class="p">' + money(i.price) + "</span>" + (covered(i.id) && shop.mode !== "all" ? ' <span class="tag">−' + shop.percent + "%</span>" : "") + "</div>" +
+          '<div class="t"><div class="n">' + esc(nm(i)) + "</div>" + (covered(i.id)
+            ? '<span class="p now">' + money(Math.round(Number(i.price) * (100 - shop.percent)) / 100) + '</span> <s class="p was">' + money(i.price) + "</s>" + ' <span class="tag">−' + shop.percent + "%</span>"
+            : '<span class="p">' + money(i.price) + "</span>") + "</div>" +
           '<div class="qty">' + (q ? '<button type="button" class="qb" data-m="' + esc(i.id) + '" aria-label="-">−</button><span class="qn">' + q + "</span>" : "") +
           '<button type="button" class="qb add" data-p="' + esc(i.id) + '" aria-label="+">+</button></div></div>';
       }).join("");
