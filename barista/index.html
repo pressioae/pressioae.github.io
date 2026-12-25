@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -124,7 +124,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 (function () {
   "use strict";
   var C = window.PRESSIO, TZ = C.tz || "Asia/Dubai";
-  var LKEY = "pressio_barista_lang", lang = (function () { try { return localStorage.getItem(LKEY); } catch (e) { return null; } })() || "ar";
+  var LKEY = "pressio_barista_lang", lang = (function () { try { return localStorage.getItem(LKEY); } catch (e) { return null; } })() || "en";
   var T = {
     ar: { ttl: "طلبات الجيران", live: "متصل", conn: "يتصل…", off: "غير متصل", sndOn: "الصوت شغّال", sndOff: "الصوت مقفول", test: "تجربة الصوت", other: "English", out: "خروج",
       hnew: "طلبات جديدة", hacc: "قيد التحضير", hrdy: "جاهز للاستلام", none: "ما فيه", newOrder: "طلب جديد", from: "من", items: "أصناف", accept: "استلام الطلب", accept1: "استلام",
