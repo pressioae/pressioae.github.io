@@ -2004,7 +2004,7 @@ const ORDER_ST = { new: ["جديد", "New", "warn"], accepted: ["قيد التح
 VIEWS.shops = async el => {
   const mgr = can("site");
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const [shops, orders, stats, menuItems, menuCats, dset] = await Promise.all([
+  let [shops, stats, menuItems, menuCats, dset, orders] = await Promise.all([
     api.select("partner_shops", "select=*&order=created_at"),
     api.rpc("shop_stats").catch(() => ({})),
     api.select("items", "select=id,name_ar,name_en,category_id,price,sort&order=sort"),
@@ -2012,6 +2012,10 @@ VIEWS.shops = async el => {
     api.select("shop_discount_settings", "select=drink_categories&id=eq.1").catch(() => []),
     api.select("shop_orders", `select=id,code,shop_id,shop_name,items,subtotal,discount_percent,discount,total,customer,status,created_at,updated_by_name&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=300`)
   ]);
+  // never crash on an odd response: lists must be arrays, stats an object
+  const arr = v => Array.isArray(v) ? v : [];
+  [shops, menuItems, menuCats, dset, orders] = [shops, menuItems, menuCats, dset, orders].map(arr);
+  if (!stats || typeof stats !== "object" || Array.isArray(stats)) stats = {};
   const again = () => VIEWS.shops(el);
   const dayOf = d => new Date(d).toLocaleDateString("en-CA", { timeZone: C.tz });
   const counted = orders.filter(o => !["cancelled", "rejected"].includes(o.status));

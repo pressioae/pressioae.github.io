@@ -58,6 +58,8 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 .oh .age.late{color:var(--bad);font-weight:600}
 .badge{background:var(--clay);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:500}
 .who{font-size:14px;color:var(--ink-2);margin-top:2px}
+.who a{color:inherit}
+.qrline{margin:6px 0;padding:6px 10px;border-radius:10px;background:#E8F1FB;color:#1C4A6E;font-size:15px}
 .lines{margin:8px 0;padding:0;list-style:none;font-size:16.5px}
 .lines li{display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed #E2D6C8}
 .lines b{min-width:30px;font-family:"Jost",sans-serif}
@@ -81,6 +83,9 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
 .panel td.n{font-family:"Jost",sans-serif;direction:ltr;text-align:end;white-space:nowrap}
 .pbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.pbtns button{min-height:46px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#F8F3EC;padding:0 18px;font-size:15px}
 .pbtns button.ghost{background:transparent;color:var(--ink)}
+.sopt{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #E6DACC;font-size:16px}.sopt input{width:22px;height:22px}.sopt .sp{flex:1}
+.sopt button{min-height:40px;border-radius:999px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:0 16px;font-size:14px}
+.vol{display:flex;gap:8px;margin:6px 0}.vb{flex:1;min-height:48px;border-radius:999px;border:1px solid var(--ink);background:transparent;color:var(--ink);font-size:16px}.vb.on{background:var(--ink);color:#F8F3EC}
 .st{font-size:12px;padding:1px 8px;border-radius:999px;background:#EDE3D6;white-space:nowrap}.st.done{background:#E3E9DF;color:var(--ok)}.st.cancelled,.st.rejected{background:#F4DEDA;color:var(--bad)}.st.new{background:#F4DEDA;color:var(--clay)}.st.ready{background:var(--ok);color:#fff}
 .foot{position:fixed;inset:auto 0 0 0;background:#211A16;color:#D9CABC;font-size:13.5px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .foot b{color:#F3ECE3}
@@ -103,8 +108,9 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
   <span class="dot" id="dot"><i></i><span id="dott"></span></span>
   <button type="button" class="tb" id="day"></button>
   <button type="button" class="tb" id="batt" hidden></button>
-  <button type="button" class="tb on" id="snd"></button>
+  <button type="button" class="tb on" id="snd" hidden></button>
   <button type="button" class="tb" id="test"></button>
+  <button type="button" class="tb" id="sset"></button>
   <button type="button" class="tb" id="lang"></button>
   <button type="button" class="tb" id="out"></button>
 </header>
@@ -126,7 +132,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
   var C = window.PRESSIO, TZ = C.tz || "Asia/Dubai";
   var LKEY = "pressio_barista_lang", lang = (function () { try { return localStorage.getItem(LKEY); } catch (e) { return null; } })() || "en";
   var T = {
-    ar: { ttl: "طلبات الجيران", live: "متصل", conn: "يتصل…", off: "غير متصل", sndOn: "الصوت شغّال", sndOff: "الصوت مقفول", test: "تجربة الصوت", other: "English", out: "خروج",
+    ar: { ttl: "طلبات الجيران", live: "متصل", conn: "يتصل…", off: "غير متصل", sndOn: "الصوت شغّال", sndOff: "الصوت مقفول", test: "تجربة الصوت", sset: "إعداد التنبيه", sTitle: "صوت تنبيه الطلب الجديد", sPick: "اختر الصوت", sVol: "مستوى الصوت", v_low: "منخفض", v_med: "متوسط", v_high: "عالي", sHint: "ارفع صوت الجهاز نفسه للأعلى أيضاً. الاختيار ينحفظ على هذا الجهاز.", sTry: "جرّب", s_chime: "جرس واضح (مناسب للمقهى)", s_classic: "النغمات الثلاث (القديم)", s_siren: "صفارة", s_beeps: "بيب سريع", s_low: "نغمة منخفضة", other: "English", out: "خروج",
       hnew: "طلبات جديدة", hacc: "قيد التحضير", hrdy: "جاهز للاستلام", none: "ما فيه", newOrder: "طلب جديد", from: "من", items: "أصناف", accept: "استلام الطلب", accept1: "استلام",
       silence: "إسكات دقيقة", reject: "رفض", ready: "جاهز", done: "تم التسليم", back: "رجوع", pay: "المطلوب", sub: "المجموع", disc: "خصم", min: "د",
       start: "ابدأ استقبال الطلبات", startP: "اضغط مرة وحدة عشان يشتغل صوت التنبيه وتبقى الشاشة شغّالة. خلّ الجهاز على الشاحن وعلى هذه الصفحة.",
@@ -137,7 +143,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       byShop: "حسب المحل", byItem: "حسب الصنف", history: "كل طلبات اليوم", time: "الوقت", shop: "المحل", status: "الحالة", qty: "العدد", amount: "المبلغ", share: "مشاركة التقرير", copy: "نسخ", close: "إغلاق",
       copied: "انتسخ التقرير", noToday: "ما فيه طلبات اليوم بعد.", useDims: "في DIMS: خصم", onDrinks: "على المشروبات · الكود", st_new: "جديد", st_accepted: "قيد التحضير", st_ready: "جاهز", st_done: "تم التسليم", st_cancelled: "ألغاه المحل", st_rejected: "مرفوض",
       batt: "إعدادات البطارية", notCounted: "الملغية والمرفوضة ما تنحسب.", repHead: "تقرير طلبات الجيران", rejectQ: "متأكد ترفض الطلب؟ المحل بيشوف إنه مرفوض.", notif: "طلب جديد من", moved: "تغيّرت الحالة", err: "صار خطأ — حاول مرة ثانية" },
-    en: { ttl: "Neighbour orders", live: "Live", conn: "Connecting…", off: "Offline", sndOn: "Sound on", sndOff: "Sound off", test: "Test sound", other: "عربي", out: "Sign out",
+    en: { ttl: "Neighbour orders", live: "Live", conn: "Connecting…", off: "Offline", sndOn: "Sound on", sndOff: "Sound off", test: "Test sound", sset: "Alert settings", sTitle: "New order alert sound", sPick: "Choose the sound", sVol: "Volume", v_low: "Low", v_med: "Medium", v_high: "High", sHint: "Turn the tablet's own volume up too. The choice is saved on this device.", sTry: "Try", s_chime: "Clear chime (best for the café)", s_classic: "Three notes (old)", s_siren: "Siren", s_beeps: "Fast beeps", s_low: "Low tone", other: "عربي", out: "Sign out",
       hnew: "New orders", hacc: "Being made", hrdy: "Ready for pickup", none: "None", newOrder: "New order", from: "from", items: "items", accept: "Accept order", accept1: "Accept",
       silence: "Silence 1 min", reject: "Reject", ready: "Ready", done: "Handed over", back: "Back", pay: "To charge", sub: "Subtotal", disc: "Discount", min: "min",
       start: "Start receiving orders", startP: "Tap once so the alert sound can play and the screen stays on. Keep the device charging and on this page.",
@@ -166,18 +172,43 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
      NEW ORDER : loud rising three-note alarm, repeats every 2.5 s until someone accepts or rejects
      CANCELLED : two falling low notes, once (the shop cancelled)
      STATUS    : short soft double tick, once (an order moved on another device)              */
-  var ac = null;
-  function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) {} return ac; }
-  function tone(f, at, dur, type, vol) {
+  var ac = null, master = null;
+  var SKEY = "pressio_barista_sound", SPREF = (function () { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })();
+  var sKind = ["chime", "classic", "siren", "beeps", "low"].indexOf(SPREF.k) >= 0 ? SPREF.k : "chime";
+  var VOLS = { low: 0.6, med: 1.0, high: 1.6 }, sVol = VOLS[SPREF.v] ? SPREF.v : "high";
+  function saveSound() { try { localStorage.setItem(SKEY, JSON.stringify({ k: sKind, v: sVol })); } catch (e) {} }
+  // three levels only, Low is still clearly audible: the alert can be turned down but never muted
+  function setMaster() { if (master) master.gain.value = VOLS[sVol]; }
+  function audio() {
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.12;
+        master = ac.createGain(); master.connect(comp); comp.connect(ac.destination); setMaster();
+      }
+      if (ac.state === "suspended") ac.resume();
+    } catch (e) {}
+    return ac;
+  }
+  function tone(f, at, dur, type, vol, f2) {
     var a = audio(); if (!a) return; var o = a.createOscillator(), g = a.createGain();
-    o.type = type || "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination);
+    o.type = type || "sine"; o.frequency.value = f; o.connect(g); g.connect(master || a.destination);
+    if (f2) { o.frequency.setValueAtTime(f, a.currentTime + at); o.frequency.linearRampToValueAtTime(f2, a.currentTime + at + dur); }
     var s = a.currentTime + at; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol || 0.5, s + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
     o.start(s); o.stop(s + dur + 0.05);
   }
   var SOUND = {
-    newOrder: function () { for (var r = 0; r < 2; r++) { tone(880, r * 0.62, 0.18, "square", 0.55); tone(1175, r * 0.62 + 0.18, 0.18, "square", 0.55); tone(1568, r * 0.62 + 0.36, 0.24, "square", 0.6); } },
+    newOrder: function () { ALERTS[sKind](); },
     cancelled: function () { tone(523, 0, 0.35, "sawtooth", 0.35); tone(392, 0.35, 0.55, "sawtooth", 0.35); },
     status: function () { tone(1320, 0, 0.07, "sine", 0.3); tone(1760, 0.1, 0.09, "sine", 0.3); }
+  };
+  var ALERTS = {
+    // clear chime: strong pings in the 1-2 kHz range, which cut through café noise best
+    chime: function () { for (var r = 0; r < 3; r++) { var b = r * 0.42; tone(1047, b, 0.22, "square", 0.6); tone(2093, b, 0.22, "triangle", 0.45); tone(1568, b + 0.2, 0.2, "square", 0.55); } },
+    classic: function () { for (var r = 0; r < 2; r++) { tone(880, r * 0.62, 0.18, "square", 0.55); tone(1175, r * 0.62 + 0.18, 0.18, "square", 0.55); tone(1568, r * 0.62 + 0.36, 0.24, "square", 0.6); } },
+    siren: function () { tone(700, 0, 0.55, "sawtooth", 0.5, 1500); tone(1500, 0.55, 0.55, "sawtooth", 0.5, 700); tone(700, 1.1, 0.55, "sawtooth", 0.5, 1500); },
+    beeps: function () { for (var r = 0; r < 6; r++) tone(2000, r * 0.2, 0.1, "square", 0.6); },
+    low: function () { for (var r = 0; r < 3; r++) { tone(523, r * 0.5, 0.22, "sawtooth", 0.6); tone(659, r * 0.5 + 0.22, 0.22, "sawtooth", 0.6); } }
   };
   function play(k) { if (soundOn && started) SOUND[k](); }
 
@@ -203,7 +234,8 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
     return '<div class="ord s-' + o.status + ((hlUntil[o.id] || 0) > Date.now() ? " hl" : "") + '" id="o-' + o.id + '"><div class="oh"><span class="shop">' + esc(o.shop_name) + "</span>" +
       (o.discount_percent ? '<span class="badge">' + o.discount_percent + "% " + t("disc") + "</span>" : "") +
       '<span class="num">#' + o.id + '</span><span class="age' + (late ? " late" : "") + '">' + a + " " + t("min") + "</span></div>" +
-      (o.customer ? '<div class="who">' + esc(o.customer) + "</div>" : "") +
+      (o.customer ? '<div class="who">' + esc(o.customer) + (o.customer_phone ? ' · <a href="tel:' + esc(o.customer_phone) + '">' + esc(o.customer_phone) + "</a>" : "") + "</div>" : "") +
+      (o.channel === "qr" ? '<div class="qrline">' + (o.pickup_method === "car" ? "🚗 " + (lang === "ar" ? "في السيارة: " : "In car: ") + "<b>" + esc([o.car_emirate, o.car_code, o.car_number].filter(Boolean).join(" ")) + "</b>" : (lang === "ar" ? "استلام من الكاونتر" : "Counter pickup")) + " · " + (o.pay_method === "online" ? (lang === "ar" ? "مدفوع أونلاين" : "Paid online") : (lang === "ar" ? "الدفع في المحل" : "Pay at counter")) + "</div>" : "") +
       (o.code ? '<div class="code"><b>' + esc(o.code) + "</b><span>" + (o.discount_percent ? t("useDims") + " " + o.discount_percent + "% " + t("onDrinks") : "") + "</span></div>" : "") +
       '<ul class="lines">' + (o.items || []).map(function (x) { return "<li><b>" + x.qty + "×</b><span>" + esc(nm(x)) + (o.discount_percent && x.discounted === false ? ' <small style="color:var(--muted)">· ' + t("noDisc") + "</small>" : "") + "</span></li>"; }).join("") + "</ul>" +
       (o.note ? '<div class="note">' + esc(o.note) + "</div>" : "") +
@@ -232,7 +264,7 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
     document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     $("#ttl").textContent = t("ttl"); $("#h-new").textContent = t("hnew"); $("#h-accepted").textContent = t("hacc"); $("#h-ready").textContent = t("hrdy");
     $("#snd").textContent = soundOn ? t("sndOn") : t("sndOff"); $("#snd").classList.toggle("on", soundOn);
-    $("#test").textContent = t("test"); $("#lang").textContent = t("other"); $("#out").textContent = t("out");
+    $("#test").textContent = t("test"); $("#sset").textContent = t("sset"); $("#lang").textContent = t("other"); $("#out").textContent = t("out");
     $("#day").textContent = t("dayBtn"); $("#batt").textContent = t("batt"); $("#batt").hidden = !APP;
     setDot(dotState);
   }
@@ -346,8 +378,28 @@ body.ringing{animation:bgflash 1s steps(2) infinite}
       paint();
     }).catch(function (er) { b.disabled = false; delete mine[id]; toast((er && er.message) || t("err"), true); load(false).catch(function () {}); });
   });
-  $("#snd").onclick = function () { soundOn = !soundOn; if (!soundOn) stopRing(); labels(); ring(); };
-  $("#test").onclick = function () { audio(); SOUND.newOrder(); setTimeout(SOUND.status, 1600); setTimeout(SOUND.cancelled, 2300); };
+  // no sound on/off switch: alerts can be turned down in Alert settings but not muted
+  soundOn = true;
+  $("#test").onclick = function () { audio(); SOUND.newOrder(); };
+  function showSound() {
+    var p = $("#panel");
+    $("#pin").innerHTML = "<h2>" + t("sTitle") + "</h2><p style=\"margin:0;color:var(--muted);font-size:13px\">" + t("sHint") + "</p>" +
+      "<h3>" + t("sVol") + '</h3><div class="vol">' + ["low", "med", "high"].map(function (k) { return '<button type="button" class="vb' + (k === sVol ? " on" : "") + '" data-vol="' + k + '">' + t("v_" + k) + "</button>"; }).join("") + "</div>" +
+      "<h3>" + t("sPick") + "</h3>" + Object.keys(ALERTS).map(function (k) {
+        return '<label class="sopt"><input type="radio" name="s-k" value="' + k + '"' + (k === sKind ? " checked" : "") + '><span class="sp">' + t("s_" + k) + '</span><button type="button" data-try="' + k + '">' + t("sTry") + "</button></label>";
+      }).join("") +
+      '<div class="pbtns"><button id="s-test">' + t("test") + '</button><button class="ghost" id="s-close">' + t("close") + "</button></div>";
+    p.hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-vol]"), function (b) { b.onclick = function () {
+      sVol = b.dataset.vol; saveSound(); audio(); setMaster(); ALERTS[sKind]();
+      Array.prototype.forEach.call(document.querySelectorAll("[data-vol]"), function (x) { x.classList.toggle("on", x === b); });
+    }; });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="s-k"]'), function (r) { r.onchange = function () { sKind = r.value; saveSound(); audio(); ALERTS[sKind](); }; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-try]"), function (b) { b.onclick = function (e) { e.preventDefault(); audio(); ALERTS[b.dataset.try](); }; });
+    $("#s-test").onclick = function () { audio(); ALERTS[sKind](); };
+    $("#s-close").onclick = function () { p.hidden = true; };
+  }
+  $("#sset").onclick = showSound;
   $("#lang").onclick = function () { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem(LKEY, lang); } catch (x) {} labels(); paint(); if (!started) showOverlay(); };
   $("#out").onclick = function () { if (APP) window.PressioApp.clearSession(); sb.auth.signOut().then(function () { location.reload(); }); };
 
